@@ -17,6 +17,8 @@
     "e2e": "playwright test --config e2e/playwright.config.ts",
     "sim": "tsx scripts/sim.ts",
     "exp": "tsx scripts/exp.ts",
+    "eval:live-report": "tsx scripts/eval-live-report.ts",
+    "bench:concurrency": "tsx scripts/bench-concurrency.ts",
     "replay": "tsx scripts/replay.ts"
   },
   "dependencies": {

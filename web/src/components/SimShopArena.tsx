@@ -23,6 +23,7 @@ import {
   Bar,
   CartesianGrid,
   ComposedChart,
+  Legend,
   Line,
   ResponsiveContainer,
   Tooltip,
@@ -80,7 +81,7 @@ const WORKFLOW_PIPELINE_STEPS: readonly {
   { id: "plan", label: "1. 动态规划器", desc: "看有没有断供或价格战，按需启动子流程" },
   { id: "proposals", label: "2. 三方并行提案", desc: "采购/定价/推广同时出方案 (buyer/pricer/marketer)" },
   { id: "price-war", label: "3. 价格战分支", desc: "算跟风降价亏不亏 (marginalBids 边际仲裁)" },
-  { id: "supply", label: "4. 断供分支", desc: "找备用厂家最多谈3轮价 (supply-negotiation)" },
+  { id: "supply", label: "4. 断供分支", desc: "找备用厂家最多谈 3 轮价 (supply-negotiation)" },
   { id: "revise", label: "5. Critic 修正环", desc: "风控官审核，不合格打回重改" },
   { id: "reflect", label: "6. 跨回合复盘", desc: "总结上回合经验，自动升级定价策略 (热升级)" },
   { id: "seal", label: "7. SHA-256 封存", desc: "结算本回合利润，锁入防篡改账本" },
@@ -953,7 +954,7 @@ export function SimShopArena({
                 )}
               </div>
 
-              <div className="grid gap-2.5 md:grid-cols-2">
+              <div className={cn("grid gap-2.5", visibleRounds.length > 1 ? "md:grid-cols-2" : "grid-cols-1")}>
                 {visibleRounds.map((round) => (
                   <div
                     key={round.round}
@@ -1082,7 +1083,7 @@ export function SimShopArena({
                       </thead>
                       <tbody className="divide-y divide-paper-200">
                         {visibleLoops.map((loop) => (
-                          <tr key={loop.seq}>
+                          <tr key={loop.seq} className="transition-colors hover:bg-paper-100/50">
                             <td className="py-1.5 pr-3 font-medium text-ink-900">{loop.roundLabel}</td>
                             <td className="py-1.5 px-2">第 {loop.iteration} 轮</td>
                             <td className="py-1.5 px-2">
@@ -1133,7 +1134,7 @@ export function SimShopArena({
                         <th className="py-2 px-2 font-medium">供应商</th>
                         <th className="py-2 px-2 font-medium">商品 SKU</th>
                         <th className="py-2 px-2 font-medium">挂牌价</th>
-                        <th className="py-2 px-2 font-medium">本轮报价/底价</th>
+                        <th className="py-2 px-2 font-medium">本轮报价 / 底价</th>
                         <th className="py-2 px-2 font-medium">规则底价脱敏话术</th>
                         <th className="py-2 px-2 font-medium">裁决</th>
                         <th className="py-2 px-2 font-medium">交期</th>
@@ -1142,7 +1143,13 @@ export function SimShopArena({
                     </thead>
                     <tbody className="divide-y divide-paper-200">
                       {visibleQuotes.map((quote) => (
-                        <tr key={quote.seq} className={quote.ruling === "accept" ? "bg-jade-100/25" : ""}>
+                        <tr
+                          key={quote.seq}
+                          className={cn(
+                            "transition-colors",
+                            quote.ruling === "accept" ? "bg-jade-100/25 hover:bg-jade-100/40" : "hover:bg-paper-100/50",
+                          )}
+                        >
                           <td className="py-2 pr-2 font-medium text-ink-900">{quote.roundLabel}</td>
                           <td className="py-2 px-2">第 {quote.quoteRound} / 3 轮</td>
                           <td className="py-2 px-2">{quote.supplierLabel}</td>
@@ -1298,16 +1305,26 @@ export function SimShopArena({
                       }}
                       formatter={(value, name) => {
                         const numVal = Number(value ?? 0);
-                        if (String(name) === "profitYuan") return [`¥${numVal.toFixed(2)}`, "当回合净利"];
-                        if (String(name) === "cashYuan") return [`¥${numVal.toFixed(2)}`, "期末现金"];
+                        const label = String(name);
+                        if (label === "profitYuan" || label === "当回合净利") return [`¥${numVal.toFixed(2)}`, "当回合净利"];
+                        if (label === "cashYuan" || label === "期末现金") return [`¥${numVal.toFixed(2)}`, "期末现金"];
                         return [String(numVal), "店铺声誉"];
                       }}
                     />
-                    <Bar yAxisId="yuan" dataKey="profitYuan" fill="#b07a2e" radius={[3, 3, 0, 0]} maxBarSize={22} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar
+                      yAxisId="yuan"
+                      dataKey="profitYuan"
+                      name="当回合净利"
+                      fill="#b07a2e"
+                      radius={[3, 3, 0, 0]}
+                      maxBarSize={22}
+                    />
                     <Line
                       yAxisId="yuan"
                       type="monotone"
                       dataKey="cashYuan"
+                      name="期末现金"
                       stroke="#2e6b52"
                       strokeWidth={2.2}
                       dot={{ r: 3 }}
@@ -1316,6 +1333,7 @@ export function SimShopArena({
                       yAxisId="rep"
                       type="monotone"
                       dataKey="reputation"
+                      name="店铺声誉"
                       stroke="#c4442b"
                       strokeWidth={2}
                       strokeDasharray="4 3"

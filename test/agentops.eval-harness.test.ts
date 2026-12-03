@@ -69,7 +69,7 @@ describe("Task 5: Multi-Topology Evaluation Harness & pnpm exp", () => {
       "collab-with-review",
       "collab-no-review",
     ]);
-    expect(BUDGET_CEILING).toEqual({ maxTokens: 16000, maxToolCalls: 24, timeoutMs: 60_000 });
+    expect(BUDGET_CEILING).toEqual({ maxTokens: 16000, maxToolCalls: 36, timeoutMs: 60_000 });
   });
 
   test("maps each topology to runner options without touching the default collaboration:false path", () => {

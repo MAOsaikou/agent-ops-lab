@@ -74,6 +74,7 @@ import { ProfitCurve } from "./ProfitCurve.js";
 import { SealStamp } from "./SealStamp.js";
 import { SimShopArena } from "./SimShopArena.js";
 import { TopologyBenchmarkView } from "./TopologyBenchmarkView.js";
+import { WorkflowDagGraph } from "./WorkflowDagGraph.js";
 
 type ConsoleMode = "review" | "simshop" | "arena";
 
@@ -1318,7 +1319,7 @@ export function AgentOpsConsole(): React.JSX.Element {
           <Swords className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
           <span className="truncate sm:hidden">2.市场博弈</span>
           <span className="hidden sm:inline">
-            2. 8回合动态市场与供应链博弈
+            2. 8 回合动态市场与供应链博弈
             <span className="hidden lg:inline ml-1 text-[11px] font-normal opacity-75">（模拟断供与价格战）</span>
           </span>
         </button>
@@ -1337,8 +1338,8 @@ export function AgentOpsConsole(): React.JSX.Element {
           <Trophy className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
           <span className="truncate sm:hidden">3.评测竞技</span>
           <span className="hidden sm:inline">
-            3. 多Agent vs 单Agent 评测竞技场
-            <span className="hidden lg:inline ml-1 text-[11px] font-normal opacity-75">（4种模式跑分对比）</span>
+            3. 多 Agent vs 单 Agent 评测竞技场
+            <span className="hidden lg:inline ml-1 text-[11px] font-normal opacity-75">（4 种模式跑分对比）</span>
           </span>
         </button>
       </nav>
@@ -1673,7 +1674,7 @@ export function AgentOpsConsole(): React.JSX.Element {
                     <span className="font-display text-[14px] font-semibold">
                       多智能体实时编排推演中
                     </span>
-                    <Pill tone="jade">
+                    <Pill tone="jade" className="tabular">
                       {streamEvents.length} / {pacingTotal > 0 ? pacingTotal : "…"} 步
                     </Pill>
                   </div>
@@ -1735,6 +1736,15 @@ export function AgentOpsConsole(): React.JSX.Element {
               </section>
             );
           })() : null}
+
+          {busy ? (
+            <WorkflowDagGraph
+              events={visibleEvents}
+              workflowId={run?.workflow.id ?? null}
+              runStatus={run?.status ?? null}
+              liveStreaming={busy}
+            />
+          ) : null}
 
           <Panel data-testid="three-strategies">
             <PanelHead
@@ -2156,6 +2166,14 @@ export function AgentOpsConsole(): React.JSX.Element {
               </div>
             </div>
           </Panel>
+          {!busy && (visibleEvents.length > 0 || run !== null) ? (
+            <WorkflowDagGraph
+              events={visibleEvents}
+              workflowId={run?.workflow.id ?? null}
+              runStatus={run?.status ?? null}
+              liveStreaming={false}
+            />
+          ) : null}
           <DeliberationBoard report={run?.artifacts.deliberation} running={busy} />
           {run?.artifacts.collaboration ? <CollaborationEvidence collaboration={run.artifacts.collaboration} calls={run.calls}><CredentialLine events={visibleEvents} nodeId="challenge" run={run} /></CollaborationEvidence> : null}
 
@@ -2516,18 +2534,22 @@ export function AgentOpsConsole(): React.JSX.Element {
 
           {run === null || run.artifacts.copy === null ? null : (
             <Panel data-testid="listing-copy">
-              <details className="p-3 sm:p-4"><summary className="cursor-pointer text-xs font-semibold text-ink-700">上架文案 · 展开复制标题与卖点</summary>
-              <PanelHead
-                title="上架文案"
-                desc="带「需你确认」的卖点，上架前再对一下实物。"
-                right={
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="h-3.5 w-3.5 text-ochre-500" />
-                    <Pill tone={llmMeta.tone}>{llmMeta.label}</Pill>
-                  </div>
-                }
-              />
-              <div className="grid gap-4 p-5 lg:grid-cols-2">
+              <details className="p-3 sm:p-4">
+                <summary className="cursor-pointer select-none text-xs font-semibold text-ink-700 transition-colors hover:text-ink-900">
+                  上架文案 · 展开复制标题与卖点
+                </summary>
+                <div className="mt-3 -mx-3 sm:-mx-4 border-t border-paper-200/90">
+                  <PanelHead
+                    title="上架文案"
+                    desc="带「需你确认」的卖点，上架前再对一下实物。"
+                    right={
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="h-3.5 w-3.5 text-ochre-500" />
+                        <Pill tone={llmMeta.tone}>{llmMeta.label}</Pill>
+                      </div>
+                    }
+                  />
+                  <div className="grid gap-4 px-3.5 pt-4 pb-1 sm:px-5 lg:grid-cols-2">
                 <div className="flex flex-col gap-2.5">
                   <div className="text-[12.5px] font-semibold text-ink-800">
                     候选标题
@@ -2566,6 +2588,7 @@ export function AgentOpsConsole(): React.JSX.Element {
                       ))}
                 </div>
               </div>
+                </div>
               </details>
             </Panel>
           )}

@@ -61,14 +61,14 @@ const TOPOLOGY_META: Readonly<
   "single-agent": {
     label: "单 Agent (single-agent)",
     shortLabel: "单 Agent",
-    plainDesc: "1个全能AI包揽全部活，没人帮它挑刺复核",
+    plainDesc: "1 个全能 AI 包揽全部活，没人帮它挑刺复核",
     color: "#b07a2e",
     tone: "ochre",
   },
   "collab-no-review": {
     label: "无审多 Agent (collab-no-review)",
     shortLabel: "无审多 Agent",
-    plainDesc: "多AI分工干活，但没有风控把关和自动改错",
+    plainDesc: "多 AI 分工干活，但没有风控把关和自动改错",
     color: "#c4442b",
     tone: "seal",
   },
@@ -476,9 +476,9 @@ export function TopologyBenchmarkView({
                     key={topology}
                     data-testid={`arena-part-a-card-${topology}`}
                     className={cn(
-                      "rounded-xl border p-3.5",
+                      "rounded-xl border p-3.5 transition-colors",
                       topology === "collab-with-review"
-                        ? "border-jade-500/50 bg-jade-100/30"
+                        ? "border-jade-500/55 bg-jade-100/35 ring-1 ring-jade-500/20 shadow-card"
                         : "border-paper-300 bg-paper-50",
                     )}
                   >
@@ -561,7 +561,10 @@ export function TopologyBenchmarkView({
                       }}
                       formatter={(value, name) => {
                         const val = Number(value ?? 0);
-                        if (String(name) === "passRatePct") return [`${val.toFixed(1)}%`, "通过率"];
+                        const label = String(name);
+                        if (label === "passRatePct" || label.includes("通过率")) {
+                          return [`${val.toFixed(1)}%`, "通过率"];
+                        }
                         return [String(val), "工具调用总数"];
                       }}
                     />
@@ -626,10 +629,12 @@ export function TopologyBenchmarkView({
                     <tr className="border-b border-paper-300 text-[10.5px] text-ink-500">
                       <th className="py-2 pr-2 font-medium">案例</th>
                       <th className="py-2 px-2 font-medium">类型 / 预期</th>
-                      <th className="py-2 px-2 font-medium">rule</th>
-                      <th className="py-2 px-2 font-medium">single-agent</th>
-                      <th className="py-2 px-2 font-medium">collab-no-review</th>
-                      <th className="py-2 px-2 font-medium">collab-with-review</th>
+                      {ALL_EVAL_TOPOLOGIES.map((topology) => (
+                        <th key={topology} className="py-2 px-2 font-medium">
+                          <div className="text-ink-700">{TOPOLOGY_META[topology].shortLabel}</div>
+                          <div className="font-mono text-[9.5px] font-normal text-ink-400">{topology}</div>
+                        </th>
+                      ))}
                       <th className="py-2 pl-2 font-medium">胜出与分歧归因解析</th>
                     </tr>
                   </thead>
@@ -748,7 +753,10 @@ export function TopologyBenchmarkView({
                       <tr
                         key={topology}
                         data-testid={`arena-part-b-row-${topology}`}
-                        className={topology === "collab-with-review" ? "bg-jade-100/25" : ""}
+                        className={cn(
+                          "transition-colors",
+                          topology === "collab-with-review" ? "bg-jade-100/25 hover:bg-jade-100/40" : "hover:bg-paper-100/45",
+                        )}
                       >
                         <td className="py-2.5 pr-2">
                           <div className="font-semibold text-ink-900">{meta.shortLabel}</div>

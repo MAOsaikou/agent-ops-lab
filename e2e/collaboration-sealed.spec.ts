@@ -20,6 +20,14 @@ test.describe("Phase 3 & 4: 会签质询与封存态布局", () => {
     // 确认最终选中的方案被裁决改为稳价（profit）
     await expect(page.getByTestId("strategy-profit")).toContainText("推荐");
 
+    // 确认实时 SSE DAG 工作流可视化图已渲染并反映节点状态
+    const dagPanel = page.getByTestId("workflow-dag-panel");
+    await expect(dagPanel).toBeVisible();
+    await expect(page.getByTestId("dag-node-plan")).toHaveAttribute("data-status", "done");
+    await expect(page.getByTestId("dag-node-approval")).toHaveAttribute("data-status", "awaiting");
+    await page.getByTestId("dag-node-market").click();
+    await expect(page.getByTestId("dag-node-inspector")).toContainText("三套报价与沙盘");
+
     // 会签质询折叠面板默认展开（因发生了裁决改动）
     const collabSection = page.getByTestId("collaboration-section");
     await expect(collabSection).toBeVisible();

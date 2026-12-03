@@ -28,8 +28,8 @@ export function PanelHead({
   readonly right?: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-200/90 px-3.5 py-2.5 sm:items-start sm:gap-3 sm:px-5 sm:py-3.5">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-200/90 px-3.5 py-2.5 sm:items-start sm:gap-3 sm:px-5 sm:py-3.5 md:flex-nowrap">
+      <div className="min-w-0 md:flex-1">
         <div className="text-[14.5px] font-semibold tracking-tight text-ink-900 sm:text-[15px]">{title}</div>
         {desc === undefined ? null : (
           <div className="mt-0.5 text-[12px] leading-snug text-ink-500 sm:text-[12.5px] sm:leading-relaxed">{desc}</div>
@@ -43,7 +43,7 @@ export function PanelHead({
 const PILL_TONES = {
   seal: "bg-seal-100 text-seal-600 ring-seal-500/25",
   jade: "bg-jade-100 text-jade-600 ring-jade-500/25",
-  ochre: "bg-ochre-100 text-ochre-500 ring-ochre-500/25",
+  ochre: "bg-ochre-100 text-ochre-600 ring-ochre-500/30",
   ink: "bg-paper-150 text-ink-600 ring-ink-900/10",
   plain: "bg-transparent text-ink-500 ring-ink-900/10",
 } as const;

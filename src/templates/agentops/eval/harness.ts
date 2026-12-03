@@ -41,7 +41,7 @@ export {
 
 export const BUDGET_CEILING = {
   maxTokens: 16000,
-  maxToolCalls: 24,
+  maxToolCalls: 36,
   timeoutMs: 60_000,
 } as const;
 
@@ -214,7 +214,7 @@ function clarifiedFieldsFrom(run: AgentRun): readonly string[] {
   return [...fields];
 }
 
-function observeRun(run: AgentRun): CaseObservation {
+export function observeRun(run: AgentRun): CaseObservation {
   const copy = run.artifacts.copy;
   return {
     outcome: extractOutcome(run),

@@ -90,7 +90,34 @@ async function startFallbackViteIfNeeded(): Promise<{
     };
   }
 
-  // Fallback: serve built web/dist or spawn vite preview/dev on random port
+  // Prefer live Vite dev server so screenshots always reflect the latest web/src components
+  const viteBin = path.resolve(ROOT, "web/node_modules/vite/bin/vite.js");
+  if (existsSync(viteBin)) {
+    const child = spawn(
+      process.execPath,
+      [viteBin, "--host", "127.0.0.1", "--port", "47322", "--strictPort"],
+      {
+        cwd: path.resolve(ROOT, "web"),
+        stdio: "ignore",
+        windowsHide: true,
+      },
+    );
+    for (let i = 0; i < 80; i += 1) {
+      if (await isUrlReachable(existingUrl)) {
+        return {
+          webUrl: existingUrl,
+          close: async () => {
+            child.kill();
+          },
+        };
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    child.kill();
+    throw new Error("Vite 服务启动超时，无法加载控制台页面");
+  }
+
+  // Fallback: serve built web/dist when vite binary is unavailable
   const distDir = path.join(ROOT, "web", "dist");
   if (existsSync(path.join(distDir, "index.html"))) {
     const server: Server = createServer((req, res) => {
@@ -125,28 +152,7 @@ async function startFallbackViteIfNeeded(): Promise<{
     };
   }
 
-  const child = spawn(
-    process.execPath,
-    [path.resolve(ROOT, "web/node_modules/vite/bin/vite.js"), "--port", "47322"],
-    {
-      cwd: path.resolve(ROOT, "web"),
-      stdio: "ignore",
-      windowsHide: true,
-    },
-  );
-  for (let i = 0; i < 60; i += 1) {
-    if (await isUrlReachable(existingUrl)) {
-      return {
-        webUrl: existingUrl,
-        close: async () => {
-          child.kill();
-        },
-      };
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  child.kill();
-  throw new Error("Vite 服务启动超时，无法加载控制台页面");
+  throw new Error("未找到可用 Vite 服务或 web/dist 产物，无法加载控制台页面");
 }
 
 async function captureScreenshots(): Promise<void> {
@@ -206,21 +212,27 @@ async function captureScreenshots(): Promise<void> {
       clip: { x: 0, y: 0, width: 1440, height: 960 },
     });
 
-    // 2. 02-review-collaboration.png: 单品多维会签台 — 10角色会签台账 + 三方压力质询裁决(Decision Flip) + 掌柜拍板门
+    // 2. 02-review-collaboration.png: 单品多维会签台 — 实时 SSE 17节点 DAG 状态图 + 三方压力质询裁决(Decision Flip) + 掌柜拍板门
     await page.goto(web.webUrl, { waitUntil: "networkidle" });
     await page.getByTestId("task-box").fill(CRAFTED_FLIP_TASK);
     await page.getByTestId("run-button").click();
     await page.locator('[data-testid="status"][data-status="awaiting-approval"]').waitFor({
       timeout: 30_000,
     });
+    await page.getByTestId("workflow-dag-panel").waitFor({ state: "visible", timeout: 15_000 });
     await page.getByTestId("collaboration-section").waitFor({ state: "visible", timeout: 15_000 });
     await page.waitForTimeout(300);
-    // Scroll down to capture gate + three strategies + expanded collaboration evidence together
+    // Scroll to show approval gate summary + full 17-node DAG panel (with inspector) + collaboration evidence together
     await page.evaluate(() => {
-      const el = document.querySelector('[data-testid="gate-unresolved-risks"]');
-      if (el) {
-        const rect = el.getBoundingClientRect();
-        window.scrollTo(0, Math.max(0, window.scrollY + rect.top - 120));
+      const dag = document.querySelector('[data-testid="workflow-dag-panel"]');
+      if (dag) {
+        const rect = dag.getBoundingClientRect();
+        window.scrollTo(0, Math.max(0, window.scrollY + rect.top - 180));
+      }
+      const dagScroll = document.querySelector('[data-testid="workflow-dag-scroll"]');
+      if (dagScroll) {
+        // Center horizontally around the 3-way parallel challenge fan-out, risk-gate, adjust-loop and awaiting approval node
+        dagScroll.scrollLeft = 260;
       }
     });
     await page.waitForTimeout(250);
@@ -1347,19 +1359,19 @@ function buildHtmlDocument(mdContent: string): string {
         </div>
         <div class="kpi-card">
           <div class="kpi-label">全链路自动化验证矩阵</div>
-          <div class="kpi-val">68 文件 / 434 单元全通</div>
-          <div class="kpi-sub">6 个 E2E Spec 共 41 项场景 · 320px 零溢出</div>
+          <div class="kpi-val">71 文件 / 446 单元全通</div>
+          <div class="kpi-sub">6 个 E2E Spec 共 41 项（含 DAG 实机断言）· HTTP 50 并发 100% 验签</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">自研事件溯源内核实测吞吐</div>
-          <div class="kpi-val">32,555 events/s</div>
-          <div class="kpi-sub">8 回合重放中位 0.531 ms · 调度延迟 p95 0.0023 ms</div>
+          <div class="kpi-label">实时 DAG 可视化 · 并发调度与真模型实测</div>
+          <div class="kpi-val">3.01× 加速 · 12/12 真模型通关</div>
+          <div class="kpi-sub">实时 SSE DAG 可视化 · DeepSeek 0 熔断自愈 87.5% · WAL 356 tasks/s</div>
         </div>
       </div>
     </div>
     <div class="cover-meta">
       <span>开源复现仓库：<code>https://github.com/MAOsaikou/agent-ops-lab</code>（Node.js 22 + TypeScript + Hono + SQLite + React）</span>
-      <span>文档版本：初赛完整版（方案书 + 白皮书融合） · 2026-11-19</span>
+      <span>文档版本：国赛决赛完整版（方案 C 诚实定位 · 实时 DAG · 并发与真模型实证） · 2026-11-28</span>
     </div>
   </section>
 

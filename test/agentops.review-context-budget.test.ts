@@ -194,7 +194,7 @@ describe("会审上下文压缩与输入预算", () => {
     expect(extractOutcome(run)).not.toBe("approve");
   });
 
-  test("结构化短输出：提案、主席与修订的 intended completion cap 不超过 800", async () => {
+  test("结构化短输出：提案、主席与修订的 intended completion cap 不超过 1280", async () => {
     const mock = mockLive();
     await runAgentWorkflow(input("short-output-caps"), mock.live, undefined, reviewOptions(60_000));
     const reviewReqs = mock.requests.filter(
@@ -206,7 +206,7 @@ describe("会审上下文压缩与输入预算", () => {
     expect(reviewReqs.length).toBeGreaterThanOrEqual(4);
     for (const req of reviewReqs) {
       expect(req.maxTokens).toBeGreaterThanOrEqual(1);
-      expect(req.maxTokens).toBeLessThanOrEqual(800);
+      expect(req.maxTokens).toBeLessThanOrEqual(1280);
       expect(req.responseFormat).toBe("json_object");
     }
   });

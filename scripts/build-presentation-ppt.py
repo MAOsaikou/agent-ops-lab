@@ -5,7 +5,7 @@ Output:   docs/AgentOps-Harness-答辩PPT.pptx
 
 Preserves all template masters, layouts, header logos, backgrounds, and typography:
 - Cover title: 思源黑体 CN Bold, 32pt, no guillemets (不加书名号)
-- Cover metadata (team/presenter/advisor/school): 思源黑体 CN Bold, 20pt
+- Cover metadata (team/presenter/advisor): 思源黑体 CN Bold, 20pt
 - TOC level-1 (1, 2, 3): 思源黑体 CN Bold, 20pt
 - TOC level-2 (1.1, 2.1, 3.1): 思源黑体 CN Normal, 18pt
 - Section divider titles & content slide sub-titles: 思源黑体 CN Bold, 24pt
@@ -15,6 +15,7 @@ Preserves all template masters, layouts, header logos, backgrounds, and typograp
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from PIL import Image
 from pptx import Presentation
@@ -224,7 +225,7 @@ def add_content_title(
         7.05,
         6.93,
         0.28,
-        text=f"AgentOps Harness · 三分拙劲破天下（岭南师范学院）  |  {page_num} / {total_pages}",
+        text=f"AgentOps Harness · 三分拙劲破天下  |  {page_num} / {total_pages}",
         size_pt=9.5,
         bold=False,
         color=C_MUTED,
@@ -421,17 +422,18 @@ def move_slide(prs: Presentation, old_index: int, new_index: int) -> None:
 
 
 def build_deck() -> None:
-    prs = Presentation(str(TEMPLATE_PPTX))
-    layout_section = prs.slide_layouts[3]  # 节标题 (deep blue template bg)
+    if TEMPLATE_PPTX.exists():
+        prs = Presentation(str(TEMPLATE_PPTX))
+    elif OUTPUT_PPTX.exists():
+        prs = Presentation(io.BytesIO(OUTPUT_PPTX.read_bytes()))
+    else:
+        raise FileNotFoundError(f"Neither template {TEMPLATE_PPTX} nor base deck {OUTPUT_PPTX} found")
+
     layout_content = prs.slide_layouts[2]  # 两栏内容 (white + top blue header + bottom waves)
 
-    # Template currently has 6 slides:
-    # 0: Cover, 1: TOC, 2: Section sample, 3: Content sample, 4: Reminder, 5: Closing (Thanks)
-    # Delete slides 2..5 in reverse order so only slide1.xml & slide2.xml remain (no partname collision!)
-    delete_slide(prs, 5)  # 谢谢观看 (will be recreated cleanly on layout 0 at the end)
-    delete_slide(prs, 4)  # 大会PPT提示
-    delete_slide(prs, 3)  # 示例内容页
-    delete_slide(prs, 2)  # 示例节标题页
+    # Delete slides 2..end in reverse order so only slide1.xml (Cover) & slide2.xml (TOC) remain
+    for idx in range(len(prs.slides) - 1, 1, -1):
+        delete_slide(prs, idx)
     # Remaining slides: 0=Cover (slide1.xml), 1=TOC (slide2.xml)
 
     total_pages = 14
@@ -439,7 +441,7 @@ def build_deck() -> None:
     # =========================================================================
     # Slide 1 (index 0): 封面页 —— 直接修改模板原文本框
     # 演讲题目: 思源黑体 CN Bold, 32号, 不加书名号
-    # 团队名称/演讲人/指导教师/学校: 思源黑体 CN Bold, 20号
+    # 团队名称/演讲人/指导教师: 思源黑体 CN Bold, 20号
     # =========================================================================
     s1 = prs.slides[0]
     title_shape = s1.shapes[0]
@@ -458,7 +460,6 @@ def build_deck() -> None:
         "团队名称：三分拙劲破天下",
         "演讲人：冯茂盛、陈子浩、丁泓江",
         "指导教师：无",
-        "学校：岭南师范学院",
     ]
     for idx, line in enumerate(meta_lines):
         mp = tf_meta.paragraphs[0] if idx == 0 else tf_meta.add_paragraph()
@@ -487,7 +488,7 @@ def build_deck() -> None:
     toc_entries = [
         ("1 项目背景与架构设计", "      1.1 行业痛点与四层隔离编排架构"),
         ("2 核心机制与平台实现", "      2.1 多维动态调度、双层闭环与防篡改审计"),
-        ("3 实机演示与评测验证", "      3.1 三大工作台实证、消融跑分与 AI 边界"),
+        ("3 实机演示、评测与落地应用", "      3.1 实机实证、并发/真模型评测与商业化路径"),
     ]
     for idx, (lvl1, lvl2) in enumerate(toc_entries):
         p1 = tf_toc.paragraphs[0] if idx == 0 else tf_toc.add_paragraph()
@@ -504,28 +505,10 @@ def build_deck() -> None:
         apply_font(r2, size_pt=18, bold=False, color=None, scheme_val="bg1")
 
     # =========================================================================
-    # Slide 3: 第 1 章过渡页 (Layout 3 节标题)
-    # =========================================================================
-    s3 = prs.slides.add_slide(layout_section)
-    add_section_divider(
-        s3,
-        "01",
-        "1 项目背景与架构设计",
-        "1.1 行业痛点与四层隔离编排架构",
-        [
-            "痛点：算术幻觉 / 群聊失控 /\nL1~L8 仿真泄漏 / 过程黑盒",
-            "选型：自研事件溯源内核\n替代黑盒图框架与自由群聊",
-            "隔离：4 层物理隔离边界\n与三态类型 + 整数分精度",
-        ],
-        3,
-        total_pages,
-    )
-
-    # =========================================================================
-    # Slide 4: 1.1a 行业痛点与技术选型 (Layout 2 两栏内容)
+    # Slide 3: 1.1a 行业痛点与技术选型 (Layout 2 两栏内容)
     # =========================================================================
     s4 = prs.slides.add_slide(layout_content)
-    add_content_title(s4, "1.1 行业痛点与自研事件溯源内核选型", "1 项目背景与架构设计", 4, total_pages)
+    add_content_title(s4, "1.1 行业痛点与自研事件溯源内核选型", "1 项目背景与架构设计", 3, total_pages)
 
     add_textbox(s4, 0.45, 1.60, 5.9, 0.32, text="多智能体商业落地的四大工程痛点", size_pt=14.5, bold=True, color=C_PRIMARY)
     pains = [
@@ -542,27 +525,27 @@ def build_deck() -> None:
         add_paragraphs(tf, [(head + "\n", desc)], title_pt=12.8, body_pt=11.0, title_color=C_INK, body_color=C_MUTED, space_after_pt=2)
         py += 1.21
 
-    add_textbox(s4, 6.65, 1.60, 6.2, 0.32, text="三条编排技术路线架构级取舍", size_pt=14.5, bold=True, color=C_JADE)
-    t4 = s4.shapes.add_table(5, 4, Inches(6.65), Inches(1.98), Inches(6.23), Inches(2.90))
+    add_textbox(s4, 6.65, 1.60, 6.2, 0.32, text="业界主流 Agent Harness 与编排范式对标", size_pt=14.5, bold=True, color=C_JADE)
+    t4 = s4.shapes.add_table(5, 5, Inches(6.65), Inches(1.98), Inches(6.23), Inches(2.90))
     style_table(
         t4.table,
-        ["评估维度", "现成图框架\n(如 LangGraph)", "LLM 主管群聊\n(GroupChat)", "自研事件溯源内核\n(本项目采用)"],
+        ["评估维度", "Claude\nHarness", "LobeHub\n多助手", "DeepSeek\n直连", "AgentOps\n(本项目)"],
         [
-            ["调度透明度", "隐藏在第三方运行时", "模型口头路由易乱序", "白盒打分与理由逐条入链"],
-            ["不可逆防回滚", "偏恢复，难防重算", "随机性高，难复现", "追加事件+唯一提交槽锁死"],
-            ["工具权限隔离", "依赖提示词或钩子", "Function Calling 单层", "编译/注册期强拒写工具"],
-            ["工程自主可控", "依赖外部框架语义", "缺乏图约束与预算", "100% 内核自研，跨行业复用"],
+            ["编排原语", "ReAct 单循环", "自由群聊", "CoT+FC 路由", "9原语DAG+校验"],
+            ["对抗与算账", "无多方制衡", "缺数字审计", "低Token易截断", "10角色+整数分"],
+            ["并发防篡改", "偏本地串行", "缺幂等状态机", "多轮易超时", "WAL+SHA256锁"],
+            ["工程可控度", "绑定专有生态", "偏交互对话", "需外置熔断", "100%自研+降级"],
         ],
-        [1.25, 1.58, 1.58, 1.82],
-        font_pt=10.2,
+        [1.15, 1.22, 1.22, 1.24, 1.40],
+        font_pt=9.3,
     )
     for r_idx in range(1, 5):
-        cell = t4.table.cell(r_idx, 3)
+        cell = t4.table.cell(r_idx, 4)
         cell.fill.solid()
         cell.fill.fore_color.rgb = C_PRIMARY_LIGHT
         for p in cell.text_frame.paragraphs:
             for r in p.runs:
-                apply_font(r, size_pt=10.2, bold=True, color=C_PRIMARY_DARK)
+                apply_font(r, size_pt=9.3, bold=True, color=C_PRIMARY_DARK)
 
     add_rect(s4, 6.65, 5.04, 6.23, 1.68, C_SOFT_BG, C_BORDER, 1.0, rounded=True)
     add_rect(s4, 6.65, 5.04, 0.08, 1.68, C_PRIMARY)
@@ -579,14 +562,14 @@ def build_deck() -> None:
     )
 
     # =========================================================================
-    # Slide 5: 1.1b 四层解耦架构与三态信息隔离
+    # Slide 4: 1.1b 四层解耦架构与三态信息隔离
     # =========================================================================
     s5 = prs.slides.add_slide(layout_content)
-    add_content_title(s5, "1.1 四层解耦总体架构与三态信息隔离机制", "1 项目背景与架构设计", 5, total_pages)
+    add_content_title(s5, "1.1 四层解耦总体架构与三态信息隔离机制", "1 项目背景与架构设计", 4, total_pages)
 
     add_textbox(s5, 0.45, 1.60, 6.6, 0.32, text="平台内核与业务模板物理隔离（test/boundary.test.ts 静态门禁）", size_pt=13.5, bold=True, color=C_INK)
     layers = [
-        ("L1 交互可视化层  web/src/", "单品多维会签台  |  SimShop 8回合沙盘  |  4拓扑竞技场  |  大白话导览横幅", C_PRIMARY_LIGHT, C_PRIMARY),
+        ("L1 交互可视化层  web/src/", "单品会签台 (实时 SSE DAG 拓扑图)  |  SimShop 8回合沙盘  |  4拓扑竞技场  |  大白话导览", C_PRIMARY_LIGHT, C_PRIMARY),
         ("L2 服务与流式网关层  src/server/", "Hono REST & SSE 流式网关 (emittedAt 帧计时)  |  卷宗持久化  |  防篡改校验", C_OCHRE_LIGHT, C_OCHRE),
         ("L3 领域编排模板层  src/templates/", "agentops/ (10角色会签)  |  simshop/ (8回合博弈)  |  pricing/ & intake/  |  meeting/ (跨行业验证)", C_CRIMSON_LIGHT, C_CRIMSON),
         ("L4 自研事件溯源内核层  src/engine/  [零模板导入]", "声明式工作流执行器  |  动态调度与仲裁  |  4级验证与5重环  |  SQLite WAL + 幂等提交状态机", C_JADE_LIGHT, C_JADE),
@@ -634,28 +617,10 @@ def build_deck() -> None:
     )
 
     # =========================================================================
-    # Slide 6: 第 2 章过渡页 (Layout 3 节标题)
-    # =========================================================================
-    s6 = prs.slides.add_slide(layout_section)
-    add_section_divider(
-        s6,
-        "02",
-        "2 核心机制与平台实现",
-        "2.1 多维动态调度、双层闭环与防篡改审计",
-        [
-            "编排：10 角色会签 + 17 节点 DAG\n与 SimShop 嵌套议价子流",
-            "调度：resolveAgent() 评分\n+ 负边际归零 + 双层 Self-Loop",
-            "风控：4 级安检门 + 零臆造数字\n+ SHA-256 幂等锁 (HTTP 409)",
-        ],
-        6,
-        total_pages,
-    )
-
-    # =========================================================================
-    # Slide 7: 2.1a 10 角色团队与双核心工作流
+    # Slide 5: 2.1a 10 角色团队与双核心工作流
     # =========================================================================
     s7 = prs.slides.add_slide(layout_content)
-    add_content_title(s7, "2.1 10 角色制衡团队与双核心声明式工作流", "2 核心机制与平台实现", 7, total_pages)
+    add_content_title(s7, "2.1 10 角色制衡团队与双核心声明式工作流", "2 核心机制与平台实现", 5, total_pages)
 
     add_textbox(s7, 0.45, 1.58, 7.9, 0.30, text="单品会签 10 大专业 Agent（AgentSpec 声明能力向量、白名单工具与调用预算）", size_pt=13, bold=True, color=C_INK)
     t7 = s7.shapes.add_table(6, 4, Inches(0.45), Inches(1.92), Inches(7.90), Inches(2.40))
@@ -690,7 +655,7 @@ def build_deck() -> None:
 
     add_rect(s7, 0.45, 4.44, 12.43, 1.14, C_WHITE, C_BORDER, 1.0, rounded=True)
     add_rect(s7, 0.45, 4.44, 0.10, 1.14, C_CRIMSON)
-    add_textbox(s7, 0.68, 4.50, 11.9, 0.28, text="工作流一：单品多方会签质询流 product-launch-review.v2（17 节点 DAG）", size_pt=12.5, bold=True, color=C_CRIMSON)
+    add_textbox(s7, 0.68, 4.50, 11.9, 0.28, text="工作流一：单品多方会签质询流 product-launch-review.v2（17 节点 DAG · 前端实时 SSE 拓扑图与点击溯源）", size_pt=12.2, bold=True, color=C_CRIMSON)
     wf1_steps = [
         ("预检门 preflight", "缺项主动追问\n拒编默认值", C_SOFT_BG),
         ("规划→研究→会计", "提取事实边界\n算保本底价", C_SOFT_BG),
@@ -729,10 +694,10 @@ def build_deck() -> None:
         sx += 2.04
 
     # =========================================================================
-    # Slide 8: 2.1b 动态调度评分、边际仲裁与双层 Self-Loop
+    # Slide 6: 2.1b 动态调度评分、边际仲裁与双层 Self-Loop
     # =========================================================================
     s8 = prs.slides.add_slide(layout_content)
-    add_content_title(s8, "2.1 动态调度评分、边际仲裁与双层 Self-Loop", "2 核心机制与平台实现", 8, total_pages)
+    add_content_title(s8, "2.1 动态调度评分、边际仲裁与双层 Self-Loop", "2 核心机制与平台实现", 6, total_pages)
 
     add_textbox(s8, 0.45, 1.58, 6.0, 0.30, text="透明可解释的多维动态调度与现金仲裁", size_pt=14, bold=True, color=C_JADE)
 
@@ -813,10 +778,10 @@ def build_deck() -> None:
     )
 
     # =========================================================================
-    # Slide 9: 2.1c 四级验证管线与 SHA-256 不可逆防篡改锁
+    # Slide 7: 2.1c 四级验证管线与 SHA-256 不可逆防篡改锁
     # =========================================================================
     s9 = prs.slides.add_slide(layout_content)
-    add_content_title(s9, "2.1 四级递进验证与 SHA-256 不可逆防篡改锁", "2 核心机制与平台实现", 9, total_pages)
+    add_content_title(s9, "2.1 四级递进验证与 SHA-256 不可逆防篡改锁", "2 核心机制与平台实现", 7, total_pages)
 
     add_textbox(s9, 0.45, 1.58, 6.0, 0.30, text="四级递进验证管线 + EvidenceLedger 反幻觉协议", size_pt=13.5, bold=True, color=C_INK)
     gates = [
@@ -849,62 +814,46 @@ def build_deck() -> None:
     )
 
     # =========================================================================
-    # Slide 10: 第 3 章过渡页 (Layout 3 节标题)
-    # =========================================================================
-    s10 = prs.slides.add_slide(layout_section)
-    add_section_divider(
-        s10,
-        "03",
-        "3 实机演示与评测验证",
-        "3.1 三大工作台实证、消融跑分与 AI 边界",
-        [
-            "实机：单品决策反转 (Decision Flip)\n与 SimShop 断供 3 轮议价",
-            "评测：Part A 12 案 100% 通过\nPart B 3 场景 8 回合利润夺魁",
-            "边界：434 项测试全过 + 高性能\n+ LLM / RAG / MCP 诚实护栏",
-        ],
-        10,
-        total_pages,
-    )
-
-    # =========================================================================
-    # Slide 11: 3.1a 实机运行效果：单品多维会签台与 SimShop 博弈
+    # Slide 8: 3.1a 实机运行效果：单品多维会签台与 SimShop 博弈
     # =========================================================================
     s11 = prs.slides.add_slide(layout_content)
-    add_content_title(s11, "3.1 实机运行效果：单品多维会签台与 SimShop 博弈", "3 实机演示与评测验证", 11, total_pages)
+    add_content_title(s11, "3.1 实机运行效果：单品多维会签台与 SimShop 博弈", "3 实机演示、评测与落地应用", 8, total_pages)
 
     add_rect(s11, 0.45, 1.60, 6.05, 5.18, C_WHITE, C_BORDER, 1.0, rounded=True)
     add_rect(s11, 0.45, 1.60, 6.05, 0.36, C_PRIMARY_DARK)
-    add_textbox(s11, 0.62, 1.62, 5.72, 0.32, text="场景一：单品多维会签台 · 三方压力裁决与决策反转", size_pt=12, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
-    add_picture_fit(s11, SHOT_DIR / "02-review-collaboration.png", 0.56, 2.02, 5.83, 3.60)
-    tf11_l = add_textbox(s11, 0.62, 5.68, 5.72, 1.04)
+    add_textbox(s11, 0.62, 1.62, 5.72, 0.32, text="场景一：单品会签台 · 17 节点 SSE 实时 DAG 与决策反转", size_pt=11.8, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
+    add_picture_fit(s11, SHOT_DIR / "02-review-collaboration.png", 0.56, 2.02, 5.83, 3.36)
+    tf11_l = add_textbox(s11, 0.60, 5.44, 5.75, 1.28)
     add_paragraphs(
         tf11_l,
         [
-            ("• 决策反转实证：", "便携保温杯高毛利用例中，三方压力复核后主席将原推荐「跟价」科学改判为「稳价 (profit)」。"),
-            ("• 诚实预检与人工门：", "缺项时拦截追问拒编成本；运行至 awaiting-approval 由掌柜拍板封存或一键桥接 SimShop。"),
+            ("• 实时 SSE DAG 图：", "17 节点动态渲染三方并行扇出与修正环高亮，支持点击节点溯源哈希，320px 超窄屏零溢出。"),
+            ("• 决策反转实证：", "便携保温杯高毛利用例中，三方压力复核后主席将原推荐「跟价」改判为「稳价 (profit)」。"),
+            ("• 诚实预检与人工门：", "缺项时拦截追问拒编成本；运行至 awaiting-approval 由掌柜拍板封存或桥接 SimShop。"),
         ],
-        title_pt=10.8, body_pt=10.3, title_color=C_PRIMARY_DARK, body_color=C_INK, space_after_pt=3,
+        title_pt=9.8, body_pt=9.5, title_color=C_PRIMARY_DARK, body_color=C_INK, space_after_pt=2, line_spacing=1.14,
     )
 
     add_rect(s11, 6.83, 1.60, 6.05, 5.18, C_WHITE, C_BORDER, 1.0, rounded=True)
     add_rect(s11, 6.83, 1.60, 6.05, 0.36, C_JADE)
-    add_textbox(s11, 7.00, 1.62, 5.72, 0.32, text="场景二：SimShop 8 回合博弈 · 断供三轮议价与热升级", size_pt=12, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
-    add_picture_fit(s11, SHOT_DIR / "03-simshop-supplycut.png", 6.94, 2.02, 5.83, 3.60)
-    tf11_r = add_textbox(s11, 7.00, 5.68, 5.72, 1.04)
+    add_textbox(s11, 7.00, 1.62, 5.72, 0.32, text="场景二：SimShop 8 回合博弈 · 断供三轮议价与热升级", size_pt=11.8, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
+    add_picture_fit(s11, SHOT_DIR / "03-simshop-supplycut.png", 6.94, 2.02, 5.83, 3.36)
+    tf11_r = add_textbox(s11, 6.98, 5.44, 5.75, 1.28)
     add_paragraphs(
         tf11_r,
         [
             ("• 按需嵌套子工作流：", "主供产能归零即唤醒 supply-negotiation，经 3 轮让步报价（walk/counter/accept）锁定备供，+¥641.40 夺冠。"),
             ("• 话术脱敏与版本热升级：", "screenTalk 校验未泄露底价；第 1 回合复盘触发 pricer@1.0.0 → 1.0.1 热升级并记录新哈希。"),
+            ("• 全程事件溯源可回放：", "12 阶段状态机逐笔落盘，支持任意回合查看边际仲裁、Critic 异议与不可逆封条。"),
         ],
-        title_pt=10.8, body_pt=10.3, title_color=C_JADE, body_color=C_INK, space_after_pt=3,
+        title_pt=9.8, body_pt=9.5, title_color=C_JADE, body_color=C_INK, space_after_pt=2, line_spacing=1.14,
     )
 
     # =========================================================================
-    # Slide 12: 3.1b 4 拓扑公平消融评测与全链路性能实测
+    # Slide 9: 3.1b 4 拓扑公平消融评测与全链路性能实测
     # =========================================================================
     s12 = prs.slides.add_slide(layout_content)
-    add_content_title(s12, "3.1 4 拓扑公平消融评测（Part A & B）与性能基准", "3 实机演示与评测验证", 12, total_pages)
+    add_content_title(s12, "3.1 4 拓扑公平消融评测（Part A & B）与性能基准", "3 实机演示、评测与落地应用", 9, total_pages)
 
     add_rect(s12, 0.45, 1.60, 5.90, 3.68, C_WHITE, C_BORDER, 1.0, rounded=True)
     add_picture_fit(s12, SHOT_DIR / "06-arena-part-b.png", 0.53, 1.66, 5.74, 3.56)
@@ -915,25 +864,25 @@ def build_deck() -> None:
     add_paragraphs(
         perf_tf,
         [
-            ("• 测试覆盖：", "Vitest 68 文件 / 434 项测试 100% 通过（6.90s）；Playwright 6 个 Spec / 41 项端到端用例。"),
+            ("• 测试覆盖：", "Vitest 71 文件 / 446 项测试 100% 通过（含 DAG 视图单测）；Playwright 6 个 Spec / 41 项端到端用例。"),
             ("• 高吞吐低延迟：", "SQLite WAL 中位 32,555 events/s（超预算 6.5×）；调度 p95 = 0.288 ms；结算 p95 = 0.0132 ms；SSE p50 = 15 ms。"),
         ],
-        title_pt=10.5, body_pt=10.0, title_color=C_JADE, body_color=C_INK, space_after_pt=2,
+        title_pt=10.2, body_pt=9.8, title_color=C_JADE, body_color=C_INK, space_after_pt=2,
     )
 
-    add_textbox(s12, 6.58, 1.58, 6.30, 0.28, text="Part A：冻结 12 案单品评审（统一预算：16k Tokens / 24 Calls / 60s）", size_pt=11.5, bold=True, color=C_PRIMARY)
+    add_textbox(s12, 6.58, 1.58, 6.30, 0.28, text="Part A：冻结 12 案离线确定性基线（16k Tokens / 36 Calls / 60s）", size_pt=11.5, bold=True, color=C_PRIMARY)
     t12a = s12.shapes.add_table(5, 5, Inches(6.58), Inches(1.90), Inches(6.30), Inches(1.98))
     style_table(
         t12a.table,
         ["编排拓扑", "通过率", "漏检/无据率", "p50/p90耗时", "未匹配归因"],
         [
             ["rule (静态规则)", "7/12 (58.3%)", "0.0% / 0.0%", "4 / 15 ms", "5 案误选跟价"],
-            ["single-agent (单Agent)", "7/12 (58.3%)", "0.0% / 0.0%", "3 / 4 ms", "无对立复核误选 5 案"],
+            ["single-agent", "7/12 (58.3%)", "0.0% / 0.0%", "3 / 4 ms", "无对立复核误选 5 案"],
             ["collab-no-review", "10/12 (83.3%)", "0.0% / 0.0%", "7 / 7 ms", "缺风控环失守紧资金"],
             ["collab-with-review", "12/12 (100%)", "0.0% / 0.0%", "7 / 12 ms", "全 12 案 0 缺陷通过"],
         ],
-        [1.72, 1.24, 1.06, 0.94, 1.34],
-        font_pt=9.6,
+        [1.64, 1.20, 1.04, 0.96, 1.46],
+        font_pt=9.5,
         highlight_last_row=True,
     )
 
@@ -946,10 +895,10 @@ def build_deck() -> None:
             ["rule", "-¥889.10", "¥4,703.63", "无审核", "0 / 0次", "0次"],
             ["single-agent", "+¥1,354.20", "¥5,451.40", "无审核", "0 / 0次", "0次"],
             ["collab-no-review", "+¥1,614.60", "¥5,538.20", "stressed 0%", "0 / 0次", "0次"],
-            ["collab-with-review", "+¥1,793.00", "¥5,597.67", "100.0%", "4/16 / 1次", "3次"],
+            ["collab-with-review", "+¥1,793.00", "¥5,597.67", "100.0%", "4笔 / 1次", "3次"],
         ],
-        [1.62, 1.08, 0.96, 1.04, 0.90, 0.70],
-        font_pt=9.6,
+        [1.58, 1.08, 0.96, 1.02, 0.96, 0.70],
+        font_pt=9.5,
         highlight_last_row=True,
     )
 
@@ -961,16 +910,160 @@ def build_deck() -> None:
     )
 
     # =========================================================================
-    # Slide 13: 3.1c 人工智能使用边界（LLM / RAG / MCP）
+    # Slide 10: 3.1c 并发调度压测与串行/并行基线对比
+    # =========================================================================
+    s13_conc = prs.slides.add_slide(layout_content)
+    add_content_title(s13_conc, "3.1 并发调度压测与串行/并行基线对比", "3 实机演示、评测与落地应用", 10, total_pages)
+
+    add_textbox(s13_conc, 0.45, 1.58, 6.05, 0.28, text="调度策略对比（受控 40 ms/节点 × 15 轮 · 零外部密钥）", size_pt=12.0, bold=True, color=C_PRIMARY)
+    t13a = s13_conc.shapes.add_table(4, 5, Inches(0.45), Inches(1.90), Inches(6.05), Inches(1.75))
+    style_table(
+        t13a.table,
+        ["调度模式", "观测并行度", "p50 / p95 (ms)", "吞吐 (tasks/s)", "哈希一致"],
+        [
+            ["单 Agent 对照", "1", "46.5 / 47.6", "21.50", "100%"],
+            ["简单串行 (Serial)", "1", "139.9 / 141.7", "7.14", "100%"],
+            ["并行 DAG (本平台)", "3", "46.5 / 61.8", "20.83", "100%"],
+        ],
+        [1.60, 0.90, 1.40, 1.25, 0.90],
+        font_pt=9.6,
+        highlight_last_row=True,
+    )
+
+    add_rect(s13_conc, 0.45, 3.76, 6.05, 0.72, C_JADE_LIGHT, C_JADE, 0.75, rounded=True)
+    add_textbox(
+        s13_conc, 0.60, 3.80, 5.75, 0.64,
+        text="• 3.01× 端到端加速比：p50 延迟较串行降低 66.8%，耗时逼近单 Agent 却保留三方风控。\n• Gate Race 竞态实测：10 路并发拍板放行 5 次 (200) / 拦截 5 次 (HTTP 409)，0 异常。",
+        size_pt=10.0, bold=True, color=C_JADE, valign=MSO_ANCHOR.MIDDLE, line_spacing=1.22,
+    )
+
+    add_textbox(s13_conc, 0.45, 4.58, 6.05, 0.28, text="全栈 HTTP 网关多并发（1~50 并发 100% 验签，每档 50 请求）", size_pt=11.5, bold=True, color=C_INK)
+    t13b = s13_conc.shapes.add_table(5, 5, Inches(0.45), Inches(4.88), Inches(6.05), Inches(1.88))
+    style_table(
+        t13b.table,
+        ["并发度", "成功率", "SHA-256 验签", "吞吐 (req/s)", "p50 / p95 (ms)"],
+        [
+            ["1", "100.0% (50/50)", "100.0%", "55.53", "12.8 / 21.3"],
+            ["10", "100.0% (50/50)", "100.0%", "62.04", "152.2 / 225.2"],
+            ["20", "100.0% (50/50)", "100.0%", "52.46", "370.7 / 609.7"],
+            ["50", "100.0% (50/50)", "100.0%", "54.29", "528.5 / 905.7"],
+        ],
+        [0.80, 1.45, 1.15, 1.15, 1.50],
+        font_pt=9.6,
+        highlight_last_row=True,
+    )
+
+    add_textbox(s13_conc, 6.75, 1.58, 6.13, 0.28, text="内核 SQLite WAL 多会话并发压测（20 ms/节点，每档 40 次落盘）", size_pt=12.0, bold=True, color=C_JADE)
+    t13c = s13_conc.shapes.add_table(6, 5, Inches(6.75), Inches(1.90), Inches(6.13), Inches(2.55))
+    style_table(
+        t13c.table,
+        ["并发度 / 模式", "并行度", "吞吐 (tasks/s)", "事件写入 (events/s)", "p50 / p95 (ms)"],
+        [
+            ["1 · parallel-dag", "3", "31.73", "666.40", "30.9 / 36.8"],
+            ["5 · parallel-dag", "3", "157.13", "3,299.76", "31.2 / 35.3"],
+            ["10 · serial 对照", "1", "108.15", "1,946.65", "91.2 / 98.8"],
+            ["10 · parallel-dag", "3", "280.92", "5,899.25", "30.8 / 52.8"],
+            ["20 · parallel-dag", "3", "356.47", "7,485.87", "41.9 / 69.5"],
+        ],
+        [1.55, 0.72, 1.18, 1.38, 1.30],
+        font_pt=9.6,
+        highlight_last_row=True,
+    )
+
+    add_rect(s13_conc, 6.75, 4.58, 6.13, 2.18, C_WHITE, C_BORDER, 1.0, rounded=True)
+    add_rect(s13_conc, 6.75, 4.58, 0.08, 2.18, C_PRIMARY)
+    tf13c = add_textbox(s13_conc, 6.96, 4.66, 5.78, 2.02)
+    add_paragraphs(
+        tf13c,
+        [
+            ("核心压测结论（pnpm bench:concurrency 实测）\n",
+             "• 100% 确定性与零锁死：SQLite WAL 在 20 并发下达 356.47 tasks/s 与 7,485.87 events/s，0 错误且 100% 哈希一致。\n"
+             "• 同并发 2.60× 吞吐优势：10 并发下 parallel-dag (280.92 tasks/s) 显著超越 serial (108.15 tasks/s)。\n"
+             "• 全链路高并发验签：50 并发 HTTP 请求 100% 通过 verifyRunIntegrity() SHA-256 事件链校验。"),
+        ],
+        title_pt=12.0, body_pt=10.4, title_color=C_PRIMARY, body_color=C_INK, space_after_pt=4,
+    )
+
+    # =========================================================================
+    # Slide 11: 3.1d 真模型（DeepSeek）消融评测与双模型对比
+    # =========================================================================
+    s14_live = prs.slides.add_slide(layout_content)
+    add_content_title(s14_live, "3.1 真模型（DeepSeek）消融评测与双模型 SLA 对比", "3 实机演示、评测与落地应用", 11, total_pages)
+
+    add_textbox(s14_live, 0.45, 1.58, 7.60, 0.28, text="deepseek-flash 真模型 12 案消融（16k Tokens / 36 Calls / 60s SLA · 零密钥回放已录制）", size_pt=11.8, bold=True, color=C_PRIMARY)
+    t14a = s14_live.shapes.add_table(5, 6, Inches(0.45), Inches(1.90), Inches(7.60), Inches(2.25))
+    style_table(
+        t14a.table,
+        ["编排拓扑", "通过率", "p50 (ms)", "熔断 / 重试", "幻觉 / Schema拦截", "自愈率"],
+        [
+            ["rule (规则基线)", "7/12 (58.3%)", "4", "0 / 0", "0 / 0", "未触发"],
+            ["single-agent", "7/12 (58.3%)", "878", "0 / 2", "0 / 2", "100.0% (2/2)"],
+            ["collab-no-review", "10/12 (83.3%)", "738", "0 / 1", "0 / 1", "100.0% (1/1)"],
+            ["collab-with-review", "12/12 (100%)", "18,154", "0 / 8 (↓72.4%)", "4 / 5", "87.5% (7/8)"],
+        ],
+        [1.55, 1.22, 0.80, 1.33, 1.42, 1.28],
+        font_pt=9.5,
+        highlight_last_row=True,
+    )
+
+    add_rect(s14_live, 8.22, 1.58, 4.66, 2.57, C_WHITE, C_BORDER, 1.0, rounded=True)
+    add_rect(s14_live, 8.22, 1.58, 4.66, 0.34, C_JADE)
+    add_textbox(s14_live, 8.36, 1.60, 4.38, 0.30, text="熔断与思维链截断工程修复成效", size_pt=11.5, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
+    fix_tf = add_textbox(s14_live, 8.36, 1.98, 4.38, 2.10)
+    add_paragraphs(
+        fix_tf,
+        [
+            ("• 修复项：", "maxToolCalls 24→36、会审 max_tokens 640→1280、concerns(≤3条) 与 Zod v4 正则。"),
+            ("• 跃升实证：", "collab-with-review 由 10/12 跃升至 12/12 (100%)，0 熔断、0 会审失败、重试降 72.4%。"),
+            ("• 8回合真模型：", "supplycut +¥641.40、pricewar +¥581.60，完成 pricer@1.0.1 热升级。"),
+        ],
+        title_pt=10.5, body_pt=10.2, title_color=C_JADE, body_color=C_INK, space_after_pt=4,
+    )
+
+    add_textbox(s14_live, 0.45, 4.26, 12.43, 0.28, text="双模型对比洞察：deepseek-flash vs deepseek-v4-pro（相同 60,000 ms 硬 SLA 约束）", size_pt=12.0, bold=True, color=C_CRIMSON)
+    t14b = s14_live.shapes.add_table(4, 6, Inches(0.45), Inches(4.56), Inches(7.60), Inches(1.62))
+    style_table(
+        t14b.table,
+        ["模型 × 拓扑", "通过率", "p50 (ms)", "超时 / 熔断", "自愈率", "工程规律洞察"],
+        [
+            ["v4-pro · collab-no-review", "10/12 (83.3%)", "1,740", "0 / 0", "100% (2/2)", "单轮直出表现稳健"],
+            ["v4-pro · collab-with-review", "5/12 (41.7%)", "60,005", "36 / 7", "29.4% (5/17)", "长CoT 多轮触发 60s SLA 熔断"],
+            ["flash · collab-with-review", "12/12 (100%)", "18,154", "0 / 0", "87.5% (7/8)", "快模型 + 护栏实现 100% 通关"],
+        ],
+        [1.92, 1.12, 0.84, 0.88, 1.04, 1.80],
+        font_pt=9.4,
+        highlight_last_row=True,
+    )
+
+    add_rect(s14_live, 8.22, 4.56, 4.66, 1.62, C_CRIMSON_LIGHT, C_CRIMSON, 1.0, rounded=True)
+    tf14_r = add_textbox(s14_live, 8.38, 4.64, 4.34, 1.46)
+    add_paragraphs(
+        tf14_r,
+        [
+            ("关键结论：快慢模型分层 + 外置 Harness\n",
+             "多智能体编排不能唯参数规模论：重推理模型在多轮交互中易触达 60s SLA 上限，必须依赖外置预算熔断、快慢分层与确定性算账兜底，方能保障线上可用性。"),
+        ],
+        title_pt=11.5, body_pt=10.3, title_color=C_CRIMSON, body_color=C_INK, space_after_pt=4,
+    )
+
+    add_rect(s14_live, 0.45, 6.26, 12.43, 0.50, C_SOFT_BG, C_BORDER, 0.75, rounded=True)
+    add_textbox(
+        s14_live, 0.65, 6.28, 12.03, 0.46,
+        text="所有 Live 评测已通过 pnpm eval:live-report 录制脱敏 Cassette 至 artifacts/，评委无需 API Key 即可 100% 离线复现逐案响应。",
+        size_pt=10.5, bold=True, color=C_PRIMARY_DARK, valign=MSO_ANCHOR.MIDDLE,
+    )
+
+    # =========================================================================
+    # Slide 12: 3.1e 人工智能使用边界（LLM / RAG / MCP）
     # =========================================================================
     s13 = prs.slides.add_slide(layout_content)
-    add_content_title(s13, "3.1 人工智能使用边界（LLM / RAG / MCP）", "3 实机演示与评测验证", 13, total_pages)
+    add_content_title(s13, "3.1 人工智能使用边界（LLM / RAG / MCP）", "3 实机演示、评测与落地应用", 12, total_pages)
 
     add_rect(s13, 0.45, 1.58, 12.43, 0.46, C_PRIMARY_DARK, rounded=True)
     add_textbox(
         s13, 0.65, 1.60, 12.03, 0.42,
-        text="第一性工程原则：确定性规则算账，生成式模型推理，诚实标注人工智能边界（失败即落入 llm.fallback，绝不伪装 live 推理）",
-        size_pt=12.0, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE,
+        text="第一性工程原则：确定性规则算账，生成式模型推理；定位开源可复现工程原型，失败落入 llm.fallback，绝不虚构商业数据",
+        size_pt=11.6, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE,
     )
 
     add_textbox(s13, 0.45, 2.14, 12.4, 0.28, text="大语言模型（LLM）四环节受控调用与防幻觉护栏（支持 Live OpenAI 兼容 / Cassette 录制回放 / Rule 零密钥兜底）", size_pt=12.5, bold=True, color=C_PRIMARY)
@@ -1012,6 +1105,73 @@ def build_deck() -> None:
              "• 安全排除与局限：HTTP 网关严禁客户端注入 MCP 命令、Shell 或内网 URL；不擅自爬取防爬商品页（短链诚实标待确认）。"),
         ],
         title_pt=12.0, body_pt=10.3, title_color=C_PRIMARY, body_color=C_INK,
+    )
+
+    # =========================================================================
+    # Slide 13: 3.1f 落地应用实证、Open-Core 商业路径与团队协同
+    # =========================================================================
+    s13_app = prs.slides.add_slide(layout_content)
+    add_content_title(s13_app, "3.1 落地应用实证、Open-Core 商业路径与团队协同", "3 实机演示、评测与落地应用", 13, total_pages)
+
+    add_rect(s13_app, 0.45, 1.58, 12.43, 0.44, C_PRIMARY_DARK, rounded=True)
+    add_textbox(
+        s13_app, 0.65, 1.60, 12.03, 0.40,
+        text="阶段定位：开源可复现工程原型（零 API Key 三步启动 pnpm dev）；严守事实诚实，不虚构未发生的商业客户数与问卷数据",
+        size_pt=11.4, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE,
+    )
+
+    add_rect(s13_app, 0.45, 2.12, 6.05, 2.36, C_WHITE, C_BORDER, 1.0, rounded=True)
+    add_rect(s13_app, 0.45, 2.12, 0.08, 2.36, C_PRIMARY)
+    tf13a_l1 = add_textbox(s13_app, 0.66, 2.20, 5.70, 2.20)
+    add_paragraphs(
+        tf13a_l1,
+        [
+            ("应用场景覆盖与跨行业内核复用\n", ""),
+            ("• 首发垂直场景：", "内置淘宝/拼多多/抖音/京东/1688/小红书 6 大平台费率规则，覆盖缺项预检、决策反转、3 轮断供议价与价格战停损 4 类实战案例。"),
+            ("• 跨行业复用实证：", "src/engine/ 零电商导入（静态门禁保障），meeting/ 第二验证模板零业务耦合独立跑通，可迁移至供应链招采、资金排期与金融合规审计。"),
+        ],
+        title_pt=11.0, body_pt=10.3, title_color=C_PRIMARY, body_color=C_INK, space_after_pt=4, line_spacing=1.18,
+    )
+
+    add_rect(s13_app, 0.45, 4.58, 6.05, 2.20, C_WHITE, C_BORDER, 1.0, rounded=True)
+    add_rect(s13_app, 0.45, 4.58, 0.08, 2.20, C_JADE)
+    tf13a_l2 = add_textbox(s13_app, 0.66, 4.66, 5.70, 2.04)
+    add_paragraphs(
+        tf13a_l2,
+        [
+            ("零密钥本地试点与三步渐进落地路径\n", ""),
+            ("• 零门槛核验：", "pnpm install && pnpm dev 离线运行全套三大工作台；支持 pnpm test（446 项）、pnpm bench:concurrency 与脱敏 Cassette 离线复现。"),
+            ("• 赛后渐进试点：", "① 历史选品账单离线对账 → ② 人工 Excel 双轨试算对照 → ③ 接入授权只读 MCP 费率/库存插件。"),
+        ],
+        title_pt=11.0, body_pt=10.3, title_color=C_JADE, body_color=C_INK, space_after_pt=4, line_spacing=1.18,
+    )
+
+    add_textbox(s13_app, 6.75, 2.12, 6.13, 0.28, text="Open-Core 四层商业化矩阵与生态路径", size_pt=12.5, bold=True, color=C_PRIMARY)
+    t13_biz = s13_app.shapes.add_table(5, 3, Inches(6.75), Inches(2.44), Inches(6.13), Inches(2.40))
+    style_table(
+        t13_biz.table,
+        ["产品层级", "目标客群", "核心能力与收费模式"],
+        [
+            ["开源社区版 (MIT)", "开发者 / 科研评估", "免费开源内核与基础核算，社区立信"],
+            ["专业 SaaS 协作版", "中小电商 / 代运营", "多平台会审与拍板留痕，按席位月订"],
+            ["企业私有化定制版", "品牌供应链 / ERP", "内网部署+MCP/审计插件，年授权+定制"],
+            ["高校实训评测版", "院校课程 / 评测室", "SimShop 博弈沙盘与基准集，教学许可"],
+        ],
+        [1.48, 1.95, 2.70],
+        font_pt=9.5,
+    )
+
+    add_rect(s13_app, 6.75, 4.96, 6.13, 1.82, C_SOFT_BG, C_BORDER, 1.0, rounded=True)
+    add_rect(s13_app, 6.75, 4.96, 0.08, 1.82, C_OCHRE)
+    tf13a_r = add_textbox(s13_app, 6.96, 5.04, 5.78, 1.66)
+    add_paragraphs(
+        tf13a_r,
+        [
+            ("核心团队协同：三分拙劲破天下（冯茂盛 · 陈子浩 · 丁泓江）\n", ""),
+            ("• 全栈自主研发：", "独立完成事件溯源内核、电商会签/博弈模板、实时 SSE 17 节点 DAG 控制台与自动化测试/压测管线。"),
+            ("• 工程质量沉淀：", "严格执行 pstack 工程规范，交付 71 文件 / 446 项单测、41 项 E2E 浏览器实机断言与零密钥离线复现闭环。"),
+        ],
+        title_pt=10.8, body_pt=10.1, title_color=C_OCHRE, body_color=C_INK, space_after_pt=4, line_spacing=1.18,
     )
 
     # =========================================================================

@@ -167,7 +167,7 @@ export function estimatePromptTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 1.5));
 }
 
-const REVIEW_INTENDED_MAX_TOKENS = 640;
+const REVIEW_INTENDED_MAX_TOKENS = 1280;
 const DECISION_REVIEW_INTENDED_MAX_TOKENS = 960;
 const REVIEW_MIN_COMPLETION_TOKENS = 128;
 
@@ -829,9 +829,9 @@ export async function runDeliberation(input: DeliberationInput): Promise<Deliber
     : protocolHeader;
   const format = decisionReviewMode
     ? hasSources
-      ? '输出二选一 JSON：1){"candidateId":"profit|match|volume","summary":"定性权衡(>=8字)","evidenceRefs":["role/candidateId","source/id"],"concerns":["待核实"],"constraints":[{"id":"约束ID","status":"violated|satisfied|unknown","closed":true}]}(constraints可选，须引本角色ID)；2){"action":"consult","sourceIds":["id1","id2"],"summary":"查阅资料说明(>=8字)","evidenceRefs":["task"]}(非终局)。'
-      : '输出 {"candidateId":"profit|match|volume","summary":"定性权衡(>=8字)","evidenceRefs":["role/candidateId"],"concerns":["待核实"],"constraints":[{"id":"约束ID","status":"violated|satisfied|unknown","closed":true}]}(constraints可选，须引本角色ID)。'
-    : '输出 {"candidateId":"profit|match|volume","summary":"定性推理与权衡(>=8字)","evidenceRefs":["role/candidateId"],"concerns":["待核实问题"]}；推荐须引用本角色该方案ID。';
+      ? '输出二选一 JSON：1){"candidateId":"profit|match|volume","summary":"定性权衡(>=8字)","evidenceRefs":["role/candidateId","source/id"],"concerns":["待核实(最多3条)"],"constraints":[{"id":"约束ID","status":"violated|satisfied|unknown","closed":true}]}(constraints可选，须引本角色ID)；2){"action":"consult","sourceIds":["id1","id2"],"summary":"查阅资料说明(>=8字)","evidenceRefs":["task"]}(非终局)。'
+      : '输出 {"candidateId":"profit|match|volume","summary":"定性权衡(>=8字)","evidenceRefs":["role/candidateId"],"concerns":["待核实(最多3条)"],"constraints":[{"id":"约束ID","status":"violated|satisfied|unknown","closed":true}]}(constraints可选，须引本角色ID)。'
+    : '输出 {"candidateId":"profit|match|volume","summary":"定性推理与权衡(>=8字)","evidenceRefs":["role/candidateId"],"concerns":["待核实问题(最多3条)"]}；推荐须引用本角色该方案ID。';
 
   const checkProposalRefs = (refs: readonly string[], candidateId?: CandidateId, role?: CollabRole): void => {
     const allowedSet = new Set([

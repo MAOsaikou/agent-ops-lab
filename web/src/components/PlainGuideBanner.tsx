@@ -35,7 +35,7 @@ export function PlainGuideBanner({
         <summary className="cursor-pointer select-none text-[11.5px] font-semibold text-jade-600 hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jade-600">
           <span className="inline-flex items-center gap-1">
             <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            看不懂专业词？点此展开「3步玩法 &amp; 大白话术语词典」（p10 / 会签 / 边际仲裁 / 拓扑…）
+            看不懂专业词？点此展开「3 步玩法 &amp; 大白话术语词典」（p10 / 会签 / 边际仲裁 / 拓扑…）
           </span>
         </summary>
 
