@@ -36,6 +36,7 @@ import type {
 } from "../../../src/templates/agentops/types.js";
 import {
   appendClause,
+  applyFollowUpAnswers,
   clauseForAnswer,
   composeTaskText,
   type ComposeFieldId,
@@ -658,6 +659,9 @@ export function AgentOpsConsole(): React.JSX.Element {
   });
   const [composeErrors, setComposeErrors] = useState<Readonly<Partial<Record<ComposeFieldId, string>>>>({});
   const [answerValues, setAnswerValues] = useState<Record<string, string>>({});
+  const [followUpErrors, setFollowUpErrors] = useState<Readonly<Record<string, string>>>({});
+  const [followUpFormError, setFollowUpFormError] = useState<string | null>(null);
+  const [inPlaceRun, setInPlaceRun] = useState<boolean>(false);
 
   const handleComposeSubmit = (): void => {
     const res = composeTaskText(composeForm);
@@ -666,6 +670,9 @@ export function AgentOpsConsole(): React.JSX.Element {
       return;
     }
     setComposeErrors({});
+    setAnswerValues({});
+    setFollowUpErrors({});
+    setFollowUpFormError(null);
     setTask(res.text);
   };
 
@@ -708,6 +715,7 @@ export function AgentOpsConsole(): React.JSX.Element {
     clearPacing();
     setRun(finalRun);
     setStreamEvents(finalRun.events);
+    setInPlaceRun(false);
     setBusy(false);
     void fetchAgentRuns()
       .then((latestRuns) => {
@@ -885,27 +893,36 @@ export function AgentOpsConsole(): React.JSX.Element {
     if (!busy) setPendingBoardScroll(false);
   }, [pendingBoardScroll, run, busy]);
 
-  const startRun = async (overrideTask?: string): Promise<void> => {
+  const startRun = async (
+    overrideTask?: string,
+    options?: { readonly inPlace?: boolean },
+  ): Promise<void> => {
     if (busy || decisionBusy || decisionInFlightRef.current) return;
     const taskToRun = (overrideTask ?? task).trim();
     if (taskToRun.length < 8) return;
     if (overrideTask !== undefined) {
       setTask(overrideTask);
     }
+    const isInPlace = options?.inPlace === true;
     const { opId, signal } = beginOperation();
+    setFollowUpErrors({});
+    setFollowUpFormError(null);
+    setInPlaceRun(isInPlace);
     setBusy(true);
-    setPendingBoardScroll(true);
+    setPendingBoardScroll(!isInPlace);
     setDecisionBusy(false);
     setError(null);
     setOpenedFromHistory(false);
     setPriorRun(null);
     setReplayCount(null);
     setReplayAnimating(false);
-    setSelectedCandidateId(null);
+    if (!isInPlace) {
+      setSelectedCandidateId(null);
+      setRun(null);
+    }
     setStreamEvents([]);
-    setRun(null);
 
-    const usePacing = pacingEnabledRef.current;
+    const usePacing = pacingEnabledRef.current && !isInPlace;
     let handedOffToPacing = false;
     if (usePacing) {
       pacingOpIdRef.current = opId;
@@ -968,6 +985,7 @@ export function AgentOpsConsole(): React.JSX.Element {
     } catch (caught) {
       if (opSeqRef.current !== opId) return;
       clearPacing();
+      setInPlaceRun(false);
       setRun(null);
       setStreamEvents([]);
       setSelectedCandidateId(null);
@@ -978,6 +996,7 @@ export function AgentOpsConsole(): React.JSX.Element {
       setError(caught instanceof Error ? caught.message : "上架评审运行失败");
     } finally {
       if (opSeqRef.current === opId && !handedOffToPacing) {
+        setInPlaceRun(false);
         setBusy(false);
       }
     }
@@ -986,6 +1005,7 @@ export function AgentOpsConsole(): React.JSX.Element {
   const openRunFromHistory = async (id: string): Promise<void> => {
     if (busy || decisionBusy || decisionInFlightRef.current) return;
     const { opId, signal } = beginOperation();
+    setInPlaceRun(false);
     setError(null);
     setReplayAnimating(false);
     setReplayCount(null);
@@ -1008,6 +1028,7 @@ export function AgentOpsConsole(): React.JSX.Element {
   };
 
   const handleHistoryBack = (): void => {
+    setInPlaceRun(false);
     setError(null);
     setOpenedFromHistory(false);
     setReplayAnimating(false);
@@ -1142,6 +1163,7 @@ export function AgentOpsConsole(): React.JSX.Element {
       ? null
       : { label: view.label, tone: view.tone as PillTone, summary: view.summary };
   const llmMeta = llmBadgeMeta(run?.llm ?? null, llm);
+  const showInputFirst = run === null && !busy;
 
   const handleBridgeToSimShop = (): void => {
     const parsedFromTask = taskFacts ?? parseTaskFacts(task);
@@ -1357,7 +1379,7 @@ export function AgentOpsConsole(): React.JSX.Element {
             【仿真推演】利润和现金流是按 {SIM_DAYS} 天、{SIM_RUNS} 次随机情景汇总的推演，不是确定能赚到的钱，也不能当成真实收入。页面里的示例是用来走流程的构造数据，不是真实商户材料。
           </p>
 
-          <PlainGuideBanner mode="review" compactOnMobile={run !== null} />
+          <PlainGuideBanner mode="review" compactOnMobile={!showInputFirst} />
 
           {openedFromHistory && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ochre-500/35 bg-ochre-100/70 px-3.5 py-2 text-[12.5px] text-ink-800">
@@ -1384,7 +1406,7 @@ export function AgentOpsConsole(): React.JSX.Element {
             </div>
           )}
 
-      <Panel className={run === null ? "order-0" : "order-2"}>
+      <Panel className={showInputFirst ? "order-0" : "order-2"}>
         <PanelHead
           title="要评哪件商品"
           desc={
@@ -1425,8 +1447,8 @@ export function AgentOpsConsole(): React.JSX.Element {
             placeholder="贴商品链接或分享文案，写上采购价、包材、快递、目标毛利和能周转的资金…"
           />
 
-          <details open={run === null} className="min-w-0 space-y-3">
-            <summary className={run === null ? "hidden" : "cursor-pointer rounded-lg border border-paper-300 bg-paper-100 px-3 py-2 text-xs font-medium text-ink-700"}>修改商品资料或继续补充</summary>
+          <details open={showInputFirst} className="min-w-0 space-y-3">
+            <summary className={showInputFirst ? "hidden" : "cursor-pointer rounded-lg border border-paper-300 bg-paper-100 px-3 py-2 text-xs font-medium text-ink-700"}>修改商品资料或继续补充</summary>
           <div className="rounded-xl border border-paper-300/80 bg-paper-100/50 p-3 text-[11px] text-ink-700">
             <h3 className="font-display text-sm font-semibold text-ink-800">没有链接？按项填写</h3>
             <div className="mt-2.5 flex flex-col gap-2">
@@ -1602,7 +1624,12 @@ export function AgentOpsConsole(): React.JSX.Element {
                   key={preset.id}
                   type="button"
                   data-testid={`scenario-${String(index + 1)}`}
-                  onClick={() => setTask(preset.text)}
+                  onClick={() => {
+                    setAnswerValues({});
+                    setFollowUpErrors({});
+                    setFollowUpFormError(null);
+                    setTask(preset.text);
+                  }}
                   className={cn(
                     "inline-flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden rounded-lg px-2 py-1 text-left text-[11px] ring-1 ring-inset transition-colors sm:flex-wrap sm:gap-1.5 sm:px-2.5 sm:py-1.5 sm:text-[11.5px]",
                     task === preset.text
@@ -1653,7 +1680,7 @@ export function AgentOpsConsole(): React.JSX.Element {
 
       <div className="order-1 grid gap-2.5 sm:gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-2.5 sm:gap-4">
-          {busy ? (() => {
+          {busy && !inPlaceRun ? (() => {
             const latestEvent = streamEvents.at(-1) ?? null;
             const latestAgentName =
               latestEvent?.agentId
@@ -1737,7 +1764,7 @@ export function AgentOpsConsole(): React.JSX.Element {
             );
           })() : null}
 
-          {busy ? (
+          {busy && !inPlaceRun ? (
             <WorkflowDagGraph
               events={visibleEvents}
               workflowId={run?.workflow.id ?? null}
@@ -1959,17 +1986,58 @@ export function AgentOpsConsole(): React.JSX.Element {
                 items={followUps}
                 values={answerValues}
                 disabled={busy || decisionBusy}
-                onChange={(id, value) => { setAnswerValues((prev) => ({ ...prev, [id]: value })); }}
+                fieldErrors={followUpErrors}
+                formError={followUpFormError}
+                onChange={(id, value) => {
+                  setAnswerValues((prev) => ({ ...prev, [id]: value }));
+                  setFollowUpFormError(null);
+                  setFollowUpErrors((prev) => {
+                    if (prev[id] === undefined) return prev;
+                    const next = { ...prev };
+                    delete next[id];
+                    return next;
+                  });
+                }}
                 onSubmit={(item) => {
-                  if (run === null) return;
+                  if (run === null) return null;
                   const cl = clauseForAnswer(item.kind, answerValues[item.id] ?? "");
                   if (!cl.ok) {
-                    setError(`追问回答无效：${cl.error}`);
-                    return;
+                    setFollowUpErrors({ [item.id]: cl.error });
+                    setFollowUpFormError(`${item.ask}：${cl.error}`);
+                    return item.id;
                   }
                   const nextTask = appendClause(run.task.text, cl.clause);
+                  setFollowUpErrors({});
+                  setFollowUpFormError(null);
+                  setAnswerValues((prev) => {
+                    const next = { ...prev };
+                    delete next[item.id];
+                    return next;
+                  });
                   setTask(nextTask);
-                  void startRun(nextTask);
+                  void startRun(nextTask, { inPlace: true });
+                  return null;
+                }}
+                onSubmitAll={() => {
+                  if (run === null) return null;
+                  const result = applyFollowUpAnswers(run.task.text, followUps, answerValues);
+                  if (!result.ok) {
+                    setFollowUpErrors(result.fieldErrors);
+                    setFollowUpFormError(result.error);
+                    return result.firstInvalidId;
+                  }
+                  setFollowUpErrors({});
+                  setFollowUpFormError(null);
+                  setAnswerValues((prev) => {
+                    const next = { ...prev };
+                    for (const id of result.appliedIds) {
+                      delete next[id];
+                    }
+                    return next;
+                  });
+                  setTask(result.task);
+                  void startRun(result.task, { inPlace: true });
+                  return null;
                 }}
               />
 
@@ -2166,12 +2234,12 @@ export function AgentOpsConsole(): React.JSX.Element {
               </div>
             </div>
           </Panel>
-          {!busy && (visibleEvents.length > 0 || run !== null) ? (
+          {(!busy || inPlaceRun) && (visibleEvents.length > 0 || run !== null) ? (
             <WorkflowDagGraph
               events={visibleEvents}
               workflowId={run?.workflow.id ?? null}
               runStatus={run?.status ?? null}
-              liveStreaming={false}
+              liveStreaming={busy}
             />
           ) : null}
           <DeliberationBoard report={run?.artifacts.deliberation} running={busy} />
@@ -2238,7 +2306,7 @@ export function AgentOpsConsole(): React.JSX.Element {
               }
             />
 
-            <details data-testid="review-audit" open={run === null || busy} className="p-3 sm:p-4"><summary className="cursor-pointer text-xs font-semibold text-ink-700">查看商品证据、核算台账与修正记录</summary>
+            <details data-testid="review-audit" open={run === null || (busy && !inPlaceRun)} className="p-3 sm:p-4"><summary className="cursor-pointer text-xs font-semibold text-ink-700">查看商品证据、核算台账与修正记录</summary>
             <div className="mt-3 flex flex-col gap-3">
               <div className="grid gap-3.5 lg:grid-cols-2">
                 <div className="rounded-xl border border-paper-300 bg-paper-100/50 p-4">

@@ -117,3 +117,86 @@ export function appendClause(task: string, clause: string): string {
   const trimmed = task.trim().replace(/[。；;，,\s]+$/, "");
   return `${trimmed}，${clause}。`;
 }
+
+export type FollowUpAnswerSpec = {
+  readonly id: string;
+  readonly kind: AnswerKind;
+  readonly ask?: string;
+};
+
+export type ApplyFollowUpAnswersResult =
+  | {
+      readonly ok: true;
+      readonly task: string;
+      readonly appliedIds: readonly string[];
+      readonly clauses: readonly string[];
+    }
+  | {
+      readonly ok: false;
+      readonly reason: "empty" | "invalid";
+      readonly error: string;
+      readonly firstInvalidId: string | null;
+      readonly fieldErrors: Readonly<Record<string, string>>;
+    };
+
+/**
+ * Applies all non-empty follow-up answers in order without failing on blank fields.
+ */
+export function applyFollowUpAnswers(
+  task: string,
+  items: readonly FollowUpAnswerSpec[],
+  values: Readonly<Record<string, string>>,
+): ApplyFollowUpAnswersResult {
+  const filledItems = items.filter((item) => (values[item.id] ?? "").trim().length > 0);
+  if (filledItems.length === 0) {
+    return {
+      ok: false,
+      reason: "empty",
+      error: "请先填写至少一项待补充资料",
+      firstInvalidId: items[0]?.id ?? null,
+      fieldErrors: {},
+    };
+  }
+
+  const fieldErrors: Record<string, string> = {};
+  const appliedIds: string[] = [];
+  const clauses: string[] = [];
+  let firstInvalidId: string | null = null;
+  let firstErrorMessage = "";
+
+  for (const item of filledItems) {
+    const res = clauseForAnswer(item.kind, values[item.id] ?? "");
+    if (!res.ok) {
+      fieldErrors[item.id] = res.error;
+      if (firstInvalidId === null) {
+        firstInvalidId = item.id;
+        firstErrorMessage = item.ask ? `${item.ask}：${res.error}` : res.error;
+      }
+      continue;
+    }
+    appliedIds.push(item.id);
+    clauses.push(res.clause);
+  }
+
+  if (firstInvalidId !== null) {
+    return {
+      ok: false,
+      reason: "invalid",
+      error: firstErrorMessage,
+      firstInvalidId,
+      fieldErrors,
+    };
+  }
+
+  let nextTask = task;
+  for (const clause of clauses) {
+    nextTask = appendClause(nextTask, clause);
+  }
+
+  return {
+    ok: true,
+    task: nextTask,
+    appliedIds,
+    clauses,
+  };
+}

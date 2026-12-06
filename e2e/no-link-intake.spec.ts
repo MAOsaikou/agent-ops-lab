@@ -139,3 +139,110 @@ test("手机上直接试算缺采购价：补充框首屏可见、能直接填�
   await expect(page.getByTestId("answer-input-ask-buy")).toHaveCount(0);
   await expect(page.getByTestId("task-box")).toHaveValue(/采购价 18.5 元/);
 });
+
+test("上架评审台缺多项条件时可一键补全全部已填项：只发一次请求且重评时面板不跳动", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("scenario-5").click();
+  await page.getByTestId("run-button").click();
+  await expect(page.getByTestId("status")).toHaveAttribute("data-status", "needs-info", {
+    timeout: 30_000,
+  });
+
+  await expect(page.getByTestId("answer-input-ask-buy")).toBeVisible();
+  await expect(page.getByTestId("answer-input-ask-shipping")).toBeVisible();
+
+  let streamRequests = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/agentops/runs/stream")) {
+      streamRequests += 1;
+    }
+  });
+
+  const buyInput = page.getByTestId("answer-input-ask-buy");
+  const shippingInput = page.getByTestId("answer-input-ask-shipping");
+  await buyInput.fill("16");
+  await shippingInput.fill("5.5");
+
+  const submitAll = page.getByTestId("answer-submit-all");
+  await expect(submitAll).toContainText("一键补全已填（2 项）并重评");
+
+  const getBoardDocTop = async (): Promise<number> =>
+    page.evaluate(() => {
+      const el = document.querySelector('[data-testid="three-strategies"]');
+      if (!el) return -1;
+      return Math.round(el.getBoundingClientRect().top + window.scrollY);
+    });
+
+  const docTopBefore = await getBoardDocTop();
+  expect(docTopBefore).toBeGreaterThan(0);
+
+  await submitAll.click();
+
+  await expect(page.getByTestId("status")).toHaveAttribute("data-status", "awaiting-approval", {
+    timeout: 30_000,
+  });
+  const docTopAfter = await getBoardDocTop();
+  expect(docTopAfter).toBeGreaterThan(0);
+  expect(Math.abs(docTopAfter - docTopBefore)).toBeLessThanOrEqual(4);
+  expect(streamRequests).toBe(1);
+  await expect(page.getByTestId("followup-questions")).toHaveCount(0);
+  await expect(page.getByTestId("task-box")).toHaveValue(/采购价 16 元/);
+  await expect(page.getByTestId("task-box")).toHaveValue(/快递 5\.5 元/);
+});
+
+test("部分填写一键补全支持校验聚焦不丢值，窄屏下横向零溢出", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByTestId("task-box").fill("准备上架一款陶瓷马克杯，预算 20 元。");
+  await page.getByTestId("run-button").click();
+  await expect(page.getByTestId("status")).toHaveAttribute("data-status", "needs-info", {
+    timeout: 30_000,
+  });
+
+  let streamRequests = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/agentops/runs/stream")) {
+      streamRequests += 1;
+    }
+  });
+
+  // 空提交不发请求，聚焦到首个输入框
+  await page.getByTestId("answer-submit-all").click();
+  await expect(page.getByTestId("followup-error")).toContainText("请先填写至少一项");
+  await expect(page.getByTestId("answer-input-ask-buy")).toBeFocused();
+  expect(streamRequests).toBe(0);
+
+  // 含非法输入时不发请求、高亮并聚焦第一个非法字段，且保留已填合法值
+  await page.getByTestId("answer-input-ask-buy").fill("12");
+  await page.getByTestId("answer-input-ask-shipping").fill("-3");
+  await page.getByTestId("answer-submit-all").click();
+  await expect(page.getByTestId("followup-error")).toBeVisible();
+  await expect(page.getByTestId("answer-input-ask-shipping")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByTestId("answer-input-ask-shipping")).toBeFocused();
+  await expect(page.getByTestId("answer-input-ask-buy")).toHaveValue("12");
+  expect(streamRequests).toBe(0);
+
+  // 修正非法项、其余保持留空，一键只补全已填的 2 项
+  await page.getByTestId("answer-input-ask-shipping").fill("4");
+  await page.getByTestId("answer-submit-all").click();
+  await expect(page.getByTestId("status")).toHaveAttribute("data-status", "needs-info", {
+    timeout: 30_000,
+  });
+  expect(streamRequests).toBe(1);
+  await expect(page.getByTestId("answer-input-ask-buy")).toHaveCount(0);
+  await expect(page.getByTestId("answer-input-ask-shipping")).toHaveCount(0);
+  await expect(page.getByTestId("answer-input-ask-competitor")).toBeVisible();
+  await expect(page.getByTestId("task-box")).toHaveValue(/采购价 12 元/);
+  await expect(page.getByTestId("task-box")).toHaveValue(/快递 4 元/);
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      )
+      .toBe(0);
+  }
+});

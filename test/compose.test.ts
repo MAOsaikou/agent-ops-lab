@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { analyzeProductInput } from "../src/templates/intake/agent.js";
-import { appendClause, clauseForAnswer, cleanProductName, composeTaskText } from "../src/templates/agentops/compose.js";
+import { appendClause, applyFollowUpAnswers, clauseForAnswer, cleanProductName, composeTaskText } from "../src/templates/agentops/compose.js";
 import { runAgentWorkflow } from "../src/templates/agentops/runner.js";
 import { parseTaskFacts } from "../src/templates/agentops/task-facts.js";
 
@@ -115,5 +115,74 @@ describe("Phase 2: 无链接填单与诚实追问", () => {
     });
     const questions2 = run2.scheduler.facts?.questions ?? [];
     expect(questions2.some((q) => q.id === "ask-buy")).toBe(false);
+  });
+
+  test("applyFollowUpAnswers 支持一次性补全全部或部分已填追问并拦截空提交与非法输入", () => {
+    const baseTask = "准备上架一款陶瓷马克杯，预算 20 元。";
+    const items = [
+      { id: "ask-buy", kind: "buy" as const, ask: "采购价（进货成本）是多少元？" },
+      { id: "ask-shipping", kind: "shipping" as const, ask: "单件快递运费是多少元？" },
+      { id: "ask-competitor", kind: "competitor" as const, ask: "同类商品通常卖多少元？" },
+      { id: "ask-orders", kind: "orders" as const, ask: "预估或同类商品日单量大约多少？" },
+    ];
+
+    const emptyRes = applyFollowUpAnswers(baseTask, items, {
+      "ask-buy": "   ",
+      "ask-shipping": "",
+    });
+    expect(emptyRes).toEqual({
+      ok: false,
+      reason: "empty",
+      error: "请先填写至少一项待补充资料",
+      firstInvalidId: "ask-buy",
+      fieldErrors: {},
+    });
+
+    const invalidRes = applyFollowUpAnswers(baseTask, items, {
+      "ask-buy": "12",
+      "ask-shipping": "-3",
+      "ask-competitor": "0.5",
+    });
+    expect(invalidRes.ok).toBe(false);
+    if (!invalidRes.ok) {
+      expect(invalidRes.reason).toBe("invalid");
+      expect(invalidRes.firstInvalidId).toBe("ask-shipping");
+      expect(invalidRes.fieldErrors["ask-buy"]).toBeUndefined();
+      expect(invalidRes.fieldErrors["ask-shipping"]).toBeDefined();
+      expect(invalidRes.fieldErrors["ask-competitor"]).toBeDefined();
+    }
+
+    const partialRes = applyFollowUpAnswers(baseTask, items, {
+      "ask-buy": "12",
+      "ask-shipping": "4.5",
+      "ask-competitor": " ",
+      "ask-orders": "",
+    });
+    expect(partialRes.ok).toBe(true);
+    if (partialRes.ok) {
+      expect(partialRes.appliedIds).toEqual(["ask-buy", "ask-shipping"]);
+      expect(partialRes.clauses).toEqual(["采购价 12 元", "快递 4.5 元"]);
+      const parsed = parseTaskFacts(partialRes.task);
+      expect(parsed.buyCents).toBe(1200);
+      expect(parsed.shippingCents).toBe(450);
+      expect(parsed.competitorCents).toBeNull();
+      expect(parsed.marketOrders).toBeNull();
+    }
+
+    const fullRes = applyFollowUpAnswers(baseTask, items, {
+      "ask-buy": "12",
+      "ask-shipping": "0",
+      "ask-competitor": "39.9",
+      "ask-orders": "50",
+    });
+    expect(fullRes.ok).toBe(true);
+    if (fullRes.ok) {
+      expect(fullRes.appliedIds).toEqual(["ask-buy", "ask-shipping", "ask-competitor", "ask-orders"]);
+      const parsed = parseTaskFacts(fullRes.task);
+      expect(parsed.buyCents).toBe(1200);
+      expect(parsed.shippingCents).toBe(0);
+      expect(parsed.competitorCents).toBe(3990);
+      expect(parsed.marketOrders).toBe(50);
+    }
   });
 });
