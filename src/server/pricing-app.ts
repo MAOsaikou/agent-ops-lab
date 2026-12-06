@@ -112,6 +112,7 @@ const decisionSchema = z.strictObject({
 const evalRequestSchema = z.strictObject({
   topologies: z.array(z.enum(ALL_TOPOLOGIES)).min(1).max(ALL_TOPOLOGIES.length).optional(),
   limit: z.int().min(1).max(12).optional(),
+  useLive: z.boolean().optional(),
   includeCampaign: z.boolean().optional(),
   campaignScenario: z.enum(SCENARIO_NAMES).optional(),
   campaignSeed: z.number().int().min(-1_000_000).max(1_000_000).optional(),
@@ -508,11 +509,12 @@ export function createPricingApp(options: PricingAppOptions): Hono {
     const topologies = parsed.data.topologies ?? ["rule"];
     const cases = parsed.data.limit === undefined ? BENCHMARK_CASES : BENCHMARK_CASES.slice(0, parsed.data.limit);
     const needsLive = topologies.some((topology) => topologyConfig(topology).useLive);
+    const allowLive = parsed.data.useLive ?? true;
     try {
       const result = await runEvaluationSuite({
         topologies,
         cases,
-        live: needsLive ? llmSettings.resolve() : null,
+        live: allowLive && needsLive ? llmSettings.resolve() : null,
       });
       const topologyStats = buildEvalTopologyStats(topologies, result.caseDetails);
       const caseComparisons = buildEvalCaseComparisons(cases, result.caseDetails);

@@ -1,15 +1,16 @@
-"""Programmatic borderless video editing, Chinese AI voiceover, frosted-charcoal
-floating pill captions, and stopwatch timelapse pipeline for AgentOps Harness.
+"""Programmatic lossless-canvas video editing, Chinese AI voiceover, frosted-charcoal
+floating pill captions, and non-intrusive timelapse badge pipeline for AgentOps Harness.
 
-Design aligned with modern product launch / explainer best practices:
-- Zero artificial top/bottom letterbox bars: 1920x940 crisp 1:1 product UI
-  (browser tabs & address bar cropped cleanly at y=88, 1px cream margin pad).
-- Opens directly on the live main dashboard (no separate title card), pauses
-  cleanly to introduce the platform, flows naturally through every core feature,
-  accelerates the 2m30s live LLM benchmark wait with a frosted-charcoal dynamic
-  stopwatch card, and ends gently on the saved-history dashboard.
+Design principles for the v2 demo video:
+- Keep the original 1918x1016 30fps screen recording completely intact (zero crop,
+  zero scaling, zero artificial bars, zero dimming or center blocking modals).
+- Seamless continuous timeline from 0.0s to 372.8s across 23 narrated segments:
+  only smooth per-segment speed adjustment (slow-motion where reading takes longer,
+  gentle speed-up on waiting/long transitions), cutting off cleanly at 372.8s
+  before the unauthenticated JD link failure tail (372.8s -> 404.37s).
 - Warm-charcoal translucent pill subtitles rendered with Pillow (Microsoft YaHei
-  Bold) floating 20px above the bottom edge only while speaking.
+  Bold) floating 20px above the bottom edge only while speaking, plus a compact
+  top-right fast-forward pill during the 2m35s live LLM benchmark wait.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import asyncio
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,53 +28,46 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-import cv2
 import edge_tts
-import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 SUBMISSION_DIR = ROOT / "赛题一+三分拙劲破天下+AgentOps Harness-可信多智能体编排与验证平台"
-DEFAULT_INPUT = SUBMISSION_DIR / "屏幕录制 2026-11-20 005634.mp4"
 DEFAULT_OUTPUT = SUBMISSION_DIR / "AgentOps-Harness-功能演示视频.mp4"
 DEFAULT_BUILD_DIR = Path(
     os.environ.get(
         "AGENTOPS_VIDEO_BUILD_DIR",
-        str(Path(tempfile.gettempdir()) / "agentops_demo_video_build"),
+        str(Path(tempfile.gettempdir()) / "agentops_demo_video_build_v2"),
     )
 )
+_ENV_INPUT = os.environ.get("AGENTOPS_VIDEO_INPUT", "").strip()
+DEFAULT_INPUT: Path | None = Path(_ENV_INPUT) if _ENV_INPUT else None
 
 FONT_BOLD_PATH = r"C:\Windows\Fonts\msyhbd.ttc"
 FONT_REG_PATH = r"C:\Windows\Fonts\msyh.ttc"
 
-OUT_W = 1920
-OUT_H = 940
+OUT_W = 1918
+OUT_H = 1016
 FPS = 30
-CROP_W = 1918
-CROP_H = 940
-CROP_X = 0
-CROP_Y = 88  # Removes Edge tabs/address bar cleanly (88 + 940 = 1028)
+CUT_END_SEC = 372.5
+MAX_DURATION_SEC = 295.0
 
 VOICE = "zh-CN-XiaoxiaoNeural"
-VOICE_RATE = "+8%"
+VOICE_RATE = "+15%"
 
 # Palette harmonized with the warm-paper & charcoal product UI
-PAPER_HEX = "#F3EBE0"
-PAPER_RGB = (243, 235, 224)
 CHARCOAL_PILL_RGBA = (26, 23, 20, 214)
-CHARCOAL_CARD_RGBA = (24, 21, 18, 234)
-CARD_BORDER_RGBA = (242, 198, 102, 175)
+CHARCOAL_BADGE_RGBA = (24, 21, 18, 224)
 PILL_BORDER_RGBA = (255, 255, 255, 48)
+BADGE_BORDER_RGBA = (242, 198, 102, 200)
 GOLD_RGB = (242, 198, 102)
-EMERALD_RGB = (56, 189, 140)
 WHITE_RGB = (255, 255, 255)
-MUTED_RGB = (212, 207, 198)
 
 
 @dataclass(frozen=True)
 class Segment:
     idx: int
-    kind: Literal["start_hold", "clip", "timelapse", "end_clip"]
+    kind: Literal["start_hold", "clip", "fast_wait", "end_clip"]
     src_start: float
     src_end: float
     narration: str
@@ -84,173 +79,185 @@ SEGMENTS: list[Segment] = [
         idx=1,
         kind="start_hold",
         src_start=0.0,
-        src_end=6.6,
-        narration="欢迎了解智能开店参谋平台。它就像一支分工明确的 AI 团队，帮电商卖家算清成本、防亏本、自动砍价。打开主界面，顶部三大功能一目了然：先算单件商品能不能上架，再模拟连续开店应对断供和价格战，最后拿多 AI 团队和单 AI 同台比拼。",
+        src_end=2.9,
+        narration="欢迎体验智能开店参谋平台。它像一支分工明确的 AI 团队，帮卖家算清成本、防亏本、遇断供会砍价。顶部三大功能一目了然：单品上架、开店沙盘与多 AI 同台比拼。",
     ),
     Segment(
         idx=2,
         kind="clip",
-        src_start=6.8,
-        src_end=10.1,
-        narration="点开右上角配置，可以看到系统已经接通真实的 DeepSeek 大模型。但和普通聊天 AI 不同，这里的每笔账都有严格校验，绝不乱编数字。",
+        src_start=2.9,
+        src_end=6.2,
+        narration="点开模型配置，系统已接通真实 DeepSeek 大模型。但所有算账和风控都由本地严格校验，绝不乱编数字。",
     ),
     Segment(
         idx=3,
         kind="clip",
-        src_start=11.5,
-        src_end=26.0,
-        narration="用起来非常顺手：贴入商品链接或手填进货价和运费就行，资料不全助手还会主动追问。这里选一件拼多多纯棉短袖，点击开始评审。",
+        src_start=6.2,
+        src_end=8.3,
+        narration="用起来很简单，贴链接或手填进货价和运费就行。先选拼多多纯棉短袖，点击开始评审。",
     ),
     Segment(
         idx=4,
         kind="clip",
-        src_start=31.5,
-        src_end=44.5,
-        narration="点击后，十个分工不同的 AI 立刻接力干活：有算成本的、看同行的、管推广的，还有专门挑刺的风控官，每一步进度和耗时全都透明可见。",
+        src_start=8.3,
+        src_end=29.8,
+        narration="十个不同分工的 AI 立刻接力干活，算成本、看同行、管推广加风控挑刺，每步进度全程透明。",
+        allow_fast=True,
     ),
     Segment(
         idx=5,
         kind="clip",
-        src_start=44.5,
-        src_end=53.5,
-        narration="算完后系统不会擅自做主，而是停下来等你拍板。保本底价二十七块四毛七，推荐稳价卖四十块九，同时也坦诚提醒本金偏紧有六天会缺货。点击拍板通过，锁定方案。",
+        src_start=29.8,
+        src_end=41.2,
+        narration="算完不会擅自做主，而是停下等你拍板。保本价二十七块四毛七，建议卖四十块九，最差行情三十天保底赚一万四，同时坦诚提醒有六天会缺货。下方三套方案并排对比。",
     ),
     Segment(
         idx=6,
         kind="clip",
-        src_start=53.5,
-        src_end=65.5,
-        narration="往下看，稳价、跟价、冲量三套方案并排对比，每单赚多少清清楚楚。下面是完整风险体检表，达标打绿勾、风险标红叉，拍板后自动盖上防伪编码封存。",
+        src_start=41.2,
+        src_end=51.8,
+        narration="看亮点模型协作会审：采购定价建议稳价，运营想低价冲量，主持人立刻追问现金流风险。运营接受质询改投稳价达成共识，且模型绝不能改动风控红线。",
     ),
     Segment(
         idx=7,
         kind="clip",
-        src_start=65.5,
-        src_end=69.5,
-        narration="更让人放心的是，只要大模型回答超标或不够严谨，系统会自动拦截并切换保底方案，绝不把糊涂账交到卖家手里。",
+        src_start=51.8,
+        src_end=63.5,
+        narration="往下翻，算账底稿和风控依据有据可查，还顺手写好了合规标题卖点并标出核对项，一键复制上架。",
     ),
     Segment(
         idx=8,
         kind="clip",
-        src_start=81.5,
-        src_end=91.5,
-        narration="展开下方底稿，采购、运费、退货损耗全都有据可查；系统还顺手写好了符合平台规矩的商品标题和卖点，自动避开违规极限词，一键就能复制上架。",
+        src_start=63.5,
+        src_end=67.5,
+        narration="再看京东护颈枕案例，我们故意填了每天五百元超高广告费，看 AI 会不会盲目烧钱。",
     ),
     Segment(
         idx=9,
         kind="clip",
-        src_start=101.5,
-        src_end=107.5,
-        narration="再看第二个更有意思的案例：一款京东护颈枕，我们故意填了每天高达五百元的广告预算，看看 AI 团队会不会盲目烧冤枉钱。",
+        src_start=67.5,
+        src_end=87.8,
+        narration="风控官马上发现广告太烧钱，打回去自动压低预算重算，连改两轮直接帮卖家省下冤枉钱。",
+        allow_fast=True,
     ),
     Segment(
         idx=10,
         kind="clip",
-        src_start=107.5,
-        src_end=130.5,
-        narration="画面中，十个 AI 正在协作评审这款护颈枕，风控官很快发现了广告费太烧钱的问题，立刻打回去自动降预算重算，连改两轮。",
-        allow_fast=True,
+        src_start=87.8,
+        src_end=94.5,
+        narration="改完出炉：保本三十块八毛二，推荐卖八十九块九，毛利超五成，最差行情三十天保底赚四万三，点绿色按钮拍板封存。",
     ),
     Segment(
         idx=11,
         kind="clip",
-        src_start=130.5,
-        src_end=149.0,
-        narration="自动改完两轮后结果出炉：保本价三十块八毛二，推荐卖八十九块九，毛利率高达百分之五十一点六，最差行情下三十天也能保底赚四万多。点一下拍板通过。",
+        src_start=94.5,
+        src_end=99.8,
+        narration="右侧历史随时回看：除了已拍板和待拍板记录，严重亏本会直接驳回，缺同行价则诚实追问补齐，绝不瞎编。",
     ),
     Segment(
         idx=12,
         kind="clip",
-        src_start=149.0,
-        src_end=160.5,
-        narration="往下看，彩色进度条拆解了进货、快递、广告各占多少，每单净赚四十六块多；右边画出未来三十天的现金流走势，以及十个 AI 分别干了多少次活。",
+        src_start=99.8,
+        src_end=105.0,
+        narration="点右下角按钮，就能把这件商品一键带入八回合模拟开店沙盘提前演练。",
     ),
     Segment(
         idx=13,
         kind="clip",
-        src_start=171.5,
-        src_end=177.5,
-        narration="看这张最直观的自动改错前后对比：系统把每天广告费从三百元压到一百八，立省一百二，毛利率从四十二点七直接飙升到五十一点六，缺货也少了一天！",
+        src_start=105.0,
+        src_end=112.0,
+        narration="沙盘专测三大突发状况：春季大促、主供断供和同行价格战。选中主供断供一键开跑。",
     ),
     Segment(
         idx=14,
         kind="clip",
-        src_start=186.0,
-        src_end=190.0,
-        narration="算清单品后，点击右下角按钮，就能把这件商品一键带入八回合模拟开店沙盘，提前演练真实经营。",
+        src_start=112.0,
+        src_end=126.5,
+        narration="八回合瞬间跑完，断供依然净赚六百四十一元。第一回合复盘后，定价助手还自动升级了策略，真正吃一堑长一智。",
     ),
     Segment(
         idx=15,
         kind="clip",
-        src_start=190.0,
-        src_end=203.0,
-        narration="这里模拟一家网店连续经营八个回合，专门考验三大突发状况：春季大促、主力厂家突然断供，以及同行恶意打价格战。我们选中主供断供，一键开跑。",
+        src_start=126.5,
+        src_end=134.5,
+        narration="看谈判表：主力厂家没货时，AI 找备用厂家连砍三轮成交四笔，且每句砍价话术都严格把关绝不泄密底价。下方资金利润曲线一目了然。",
     ),
     Segment(
         idx=16,
         kind="clip",
-        src_start=203.0,
-        src_end=211.5,
-        narration="八个回合瞬间跑完，遭遇断供依然净赚六百四十一元。更聪明的是，第一回合复盘市场反馈后，定价助手自动把策略升级到了新版本，真正做到吃一堑长一智。",
+        src_start=134.5,
+        src_end=146.5,
+        narration="底部是防篡改电子账本，每回合盖上环环相扣的防伪封条，点尝试篡改直接锁定拦截，账目真实可信。",
     ),
     Segment(
         idx=17,
         kind="clip",
-        src_start=211.5,
-        src_end=216.0,
-        narration="看这份谈判记录：第二、三回合主力厂家一没货，AI 立刻找备用厂家连砍三轮拿下货源，而且每句对白都严格把关，绝不说漏自己的心理底价。",
+        src_start=146.5,
+        src_end=163.5,
+        narration="切春季大促再测，八回合稳赚五百七十元，风控全过并自动升级策略，各种行情都稳得住。",
+        allow_fast=True,
     ),
     Segment(
         idx=18,
         kind="clip",
-        src_start=216.0,
-        src_end=226.5,
-        narration="往下是八个回合的资金和利润走势，最底部是防篡改电子账本。每回合结完账都会盖上环环相扣的防伪封条，点尝试修改会被直接拦截，保证账目真实可信。",
+        src_start=163.5,
+        src_end=173.5,
+        narration="最后进入同台比武：到底多 AI 团队强，还是单个 AI 单干就行？点按钮同卷考测四种模式。",
     ),
     Segment(
         idx=19,
-        kind="clip",
-        src_start=231.0,
-        src_end=237.5,
-        narration="接下来进入最关键的同台比武环节：到底是一群 AI 分工合作强，还是单个 AI 单干就行？我们点下按钮，拿同一套考卷同时考测四种模式。",
+        kind="fast_wait",
+        src_start=173.5,
+        src_end=328.5,
+        narration="后台正实时连大模型跑完十二道选品题和三场开店实战，实测两分半。这里快进跳过等待，直接看真实成绩！",
+        allow_fast=True,
     ),
     Segment(
         idx=20,
         kind="clip",
-        src_start=251.5,
-        src_end=257.5,
-        narration="参赛的四位选手分别是：死板公式、单个 AI 包办全部活、没有风控的多 AI，以及我们完整的分工加挑刺多 AI 团队。",
+        src_start=328.5,
+        src_end=347.0,
+        narration="成绩出炉！十二道带坑选品题：死公式和单 AI 都只对七道不到六成，无审多 AI 对十道，我们完整多 AI 团队拿下十二道百分百满分，零误判！",
     ),
     Segment(
         idx=21,
-        kind="timelapse",
-        src_start=257.5,
-        src_end=387.5,
-        narration="注意这里为什么等了很久：后台正实时连接真实大模型，把十二道带坑选品题和三场八回合开店实战全部真枪实弹跑完，实际耗时约两分半钟。为节省时间，我们加速跳过等待，直接看真实成绩！",
-        allow_fast=True,
+        kind="clip",
+        src_start=347.0,
+        src_end=361.5,
+        narration="看逐题对比：单 AI 容易被高销量忽悠选错，多 AI 靠互相挑刺把亏本和高退货坑全拦下，超时也能自动兜底。",
     ),
     Segment(
         idx=22,
         kind="clip",
-        src_start=391.5,
-        src_end=407.0,
-        narration="真实成绩出炉！先看十二道带坑选品题：死公式和单个 AI 单干都只做对七道，正确率不到六成；我们的多 AI 团队一下子提高到十道，超过八成三，而且零漏检，缺资料百分之百诚实追问，绝不瞎编。",
+        src_start=361.5,
+        src_end=365.3,
+        narration="再看八回合开店总账单：死公式亏八百八十九元，单 AI 赚一千三百五十四元，我们完整多 AI 狂赚一千七百九十三元夺冠，比单 AI 多赚超三成！断供和价格战双双第一，风控百分百通过。",
     ),
     Segment(
         idx=23,
-        kind="clip",
-        src_start=408.5,
-        src_end=412.0,
-        narration="再看最硬核的连续开店总账单：死公式直接亏了八百八十九元；单个 AI 赚一千三百五十四元；我们的完整多 AI 团队狂赚一千七百九十三元拿下总冠军，比单 AI 多赚超过三成！越遇断供和价格战优势越明显，风控更是百分百通过。",
-    ),
-    Segment(
-        idx=24,
         kind="end_clip",
-        src_start=420.5,
-        src_end=429.5,
-        narration="最后切回首页，刚才拍板的每份方案都完整存在右侧历史记录里，随时点开就能回放。算得准、自动省广告费、断供会砍价、账目防篡改，让普通卖家也能轻松用上靠谱的 AI 参谋团队。感谢观看！",
+        src_start=365.3,
+        src_end=372.5,
+        narration="切回首页，所有拍板方案都封存在历史里随时回放。算得准、省广告、会砍价、防篡改，让普通卖家轻松拥有靠谱的 AI 参谋团队。感谢观看！",
     ),
 ]
+
+
+def validate_timeline(segments: list[Segment]) -> None:
+    if not segments:
+        raise ValueError("SEGMENTS cannot be empty.")
+    if abs(segments[0].src_start - 0.0) > 1e-6:
+        raise ValueError(f"First segment must start at 0.0s, got {segments[0].src_start}")
+    if abs(segments[-1].src_end - CUT_END_SEC) > 1e-6:
+        raise ValueError(f"Last segment must end at {CUT_END_SEC}s, got {segments[-1].src_end}")
+    for i in range(len(segments) - 1):
+        cur, nxt = segments[i], segments[i + 1]
+        if cur.src_end <= cur.src_start:
+            raise ValueError(f"Invalid range on seg {cur.idx}: {cur.src_start}->{cur.src_end}")
+        if abs(cur.src_end - nxt.src_start) > 1e-6:
+            raise ValueError(
+                f"Timeline gap/overlap between seg {cur.idx} ({cur.src_end}) and seg {nxt.idx} ({nxt.src_start})"
+            )
 
 
 def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -274,20 +281,24 @@ def run_cmd(cmd: list[str], cwd: Path | None = None) -> str:
     return proc.stdout
 
 
-def probe_duration(path: Path) -> float:
+def probe_video_info(path: Path) -> dict:
     out = run_cmd(
         [
             "ffprobe",
             "-v",
             "error",
             "-show_entries",
-            "format=duration",
+            "format=duration,size:stream=codec_type,codec_name,width,height",
             "-of",
             "json",
             str(path),
         ]
     )
-    return float(json.loads(out)["format"]["duration"])
+    return json.loads(out)
+
+
+def probe_duration(path: Path) -> float:
+    return float(probe_video_info(path)["format"]["duration"])
 
 
 def get_proxy_url() -> str | None:
@@ -299,9 +310,15 @@ def get_proxy_url() -> str | None:
     )
 
 
-async def synth_one_tts(seg: Segment, mp3_path: Path, force: bool, sem: asyncio.Semaphore) -> None:
+async def synth_one_tts(
+    seg: Segment,
+    mp3_path: Path,
+    voice_rate: str,
+    force: bool,
+    sem: asyncio.Semaphore,
+) -> None:
     sig_path = mp3_path.with_suffix(".txt")
-    sig_content = f"{VOICE}|{VOICE_RATE}|{seg.narration}"
+    sig_content = f"{VOICE}|{voice_rate}|{seg.narration}"
     if (
         not force
         and mp3_path.exists()
@@ -319,7 +336,7 @@ async def synth_one_tts(seg: Segment, mp3_path: Path, force: bool, sem: asyncio.
                 comm = edge_tts.Communicate(
                     seg.narration,
                     VOICE,
-                    rate=VOICE_RATE,
+                    rate=voice_rate,
                     proxy=proxy,
                 )
                 await comm.save(str(tmp_path))
@@ -334,10 +351,14 @@ async def synth_one_tts(seg: Segment, mp3_path: Path, force: bool, sem: asyncio.
     raise RuntimeError(f"TTS failed for segment {seg.idx:02d}: {last_err}")
 
 
-async def synth_all_tts(audio_dir: Path, force: bool) -> dict[int, tuple[Path, float]]:
+async def synth_all_tts(
+    audio_dir: Path,
+    voice_rate: str,
+    force: bool,
+) -> dict[int, tuple[Path, float]]:
     sem = asyncio.Semaphore(4)
     tasks = [
-        synth_one_tts(seg, audio_dir / f"seg_{seg.idx:02d}.mp3", force, sem)
+        synth_one_tts(seg, audio_dir / f"seg_{seg.idx:02d}.mp3", voice_rate, force, sem)
         for seg in SEGMENTS
     ]
     await asyncio.gather(*tasks)
@@ -388,7 +409,7 @@ def build_segment_captions(
     cap_dir: Path,
 ) -> list[tuple[Path, float, float]]:
     """Create floating translucent charcoal pill PNGs and local [start, end] times."""
-    delay = 0.25 if seg.kind in ("start_hold", "end_clip") else 0.15
+    delay = 0.25 if seg.kind in ("start_hold", "end_clip") else 0.12
     speech_start = delay
     speech_end = min(exact_dur - 0.05, speech_start + audio_dur)
     chunks = split_subtitle_lines(seg.narration, max_chars=24)
@@ -435,212 +456,107 @@ def build_segment_captions(
     return items
 
 
-def draw_centered_text(
-    draw: ImageDraw.ImageDraw,
-    y: int,
-    text: str,
-    font: ImageFont.FreeTypeFont,
-    fill: tuple[int, int, int] | tuple[int, int, int, int],
-    cx: int,
-) -> None:
-    tb = draw.textbbox((0, 0), text, font=font)
+def build_fast_forward_badge(badge_path: Path, speed_ratio: float, real_secs: float) -> Path:
+    """Create a compact translucent top-right pill badge without dimming or blocking UI."""
+    speed_label = max(2, round(speed_ratio))
+    mm, ss = divmod(int(round(real_secs)), 60)
+    text = f"真实大模型跑分中 · 约 {speed_label}x 快进（实测 {mm} 分 {ss:02d} 秒）"
+    font = load_font(20, bold=True)
+    probe = Image.new("RGBA", (10, 10))
+    pdraw = ImageDraw.Draw(probe)
+    tb = pdraw.textbbox((0, 0), text, font=font)
     tw = tb[2] - tb[0]
-    draw.text((cx - tw // 2 - tb[0], y - tb[1]), text, font=font, fill=fill)
+    th = tb[3] - tb[1]
 
+    icon_space = 26
+    pw = tw + icon_space + 44
+    if pw % 2 == 1:
+        pw += 1
+    ph = 44
 
-def render_timelapse_clip(
-    seg: Segment,
-    input_mp4: Path,
-    audio_mp3: Path,
-    captions: list[tuple[Path, float, float]],
-    exact_dur: float,
-    n_frames: int,
-    out_mkv: Path,
-) -> None:
-    """Render the 2m30s live LLM benchmark wait with a frosted-charcoal stopwatch card."""
-    raw_vid = out_mkv.with_suffix(".raw.mp4")
-    cap = cv2.VideoCapture(str(input_mp4))
-    loaded_pills = [(Image.open(p).convert("RGBA"), s, e) for p, s, e in captions]
-
-    f_pill = load_font(21, bold=True)
-    f_clock_lbl = load_font(25, bold=True)
-    f_clock = load_font(72, bold=True)
-    f_desc1 = load_font(25, bold=True)
-    f_desc2 = load_font(21, bold=False)
-
-    card_w, card_h = 1180, 336
-    card_x = (OUT_W - card_w) // 2
-    card_y = (OUT_H - card_h) // 2 - 20
-    card_base = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
-    cdraw = ImageDraw.Draw(card_base)
-    cdraw.rounded_rectangle(
-        [0, 0, card_w - 1, card_h - 1],
+    badge = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(badge)
+    draw.rounded_rectangle(
+        [0, 0, pw - 1, ph - 1],
         radius=22,
-        fill=CHARCOAL_CARD_RGBA,
-        outline=CARD_BORDER_RGBA,
+        fill=CHARCOAL_BADGE_RGBA,
+        outline=BADGE_BORDER_RGBA,
         width=2,
     )
+    # Draw crisp vector double-arrow fast-forward icon in gold (no missing emoji glyphs)
+    cy = ph // 2
+    draw.polygon([(18, cy - 6), (27, cy), (18, cy + 6)], fill=GOLD_RGB + (255,))
+    draw.polygon([(27, cy - 6), (36, cy), (27, cy + 6)], fill=GOLD_RGB + (255,))
 
-    badge_txt = "真实 AI 大模型实时跑分中 · 演示加速跳过等待"
-    tb = cdraw.textbbox((0, 0), badge_txt, font=f_pill)
-    bw = (tb[2] - tb[0]) + 42
-    bx = (card_w - bw) // 2
-    cdraw.rounded_rectangle(
-        [bx, 24, bx + bw, 64],
-        radius=20,
-        fill=(44, 38, 30, 255),
-        outline=GOLD_RGB + (255,),
-        width=2,
-    )
-    draw_centered_text(cdraw, 31, badge_txt, f_pill, GOLD_RGB, cx=card_w // 2)
-    draw_centered_text(
-        cdraw,
-        222,
-        "后台正实时连接 DeepSeek，同卷实测 12 道选品题 + 3 场 8 回合开店实战",
-        f_desc1,
-        WHITE_RGB,
-        cx=card_w // 2,
-    )
-    draw_centered_text(
-        cdraw,
-        270,
-        "真实耗时约 2 分 30 秒，此处仅快进跳过等待画面，最终成绩 100% 真实无删改",
-        f_desc2,
-        MUTED_RGB,
-        cx=card_w // 2,
-    )
-
-    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    writer = cv2.VideoWriter(str(raw_vid), fourcc, FPS, (OUT_W, OUT_H))
-    src_span = seg.src_end - seg.src_start
-    total_real_secs = 150.0
-
-    for i in range(n_frames):
-        t_sec = i / FPS
-        progress = i / max(1, n_frames - 1)
-        src_t = seg.src_start + progress * src_span
-        cap.set(cv2.CAP_PROP_POS_MSEC, src_t * 1000.0)
-        ok, frame = cap.read()
-        if not ok:
-            break
-        cropped = frame[CROP_Y : CROP_Y + CROP_H, CROP_X : CROP_X + CROP_W]
-        dimmed = cv2.convertScaleAbs(cropped, alpha=0.62, beta=0)
-        canvas = np.full((OUT_H, OUT_W, 3), PAPER_RGB[::-1], dtype=np.uint8)
-        canvas[:, 1 : 1 + CROP_W] = dimmed
-
-        pil_frame = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)).convert("RGBA")
-        pil_frame.alpha_composite(card_base, (card_x, card_y))
-
-        fdraw = ImageDraw.Draw(pil_frame)
-        cur_sec = int(round(progress * total_real_secs))
-        mm, ss = divmod(cur_sec, 60)
-        clock_str = f"{mm:02d}:{ss:02d}  /  02:30"
-        draw_centered_text(fdraw, card_y + 94, "真实跑分计时", f_clock_lbl, GOLD_RGB, cx=card_x + 335)
-        draw_centered_text(fdraw, card_y + 88, clock_str, f_clock, WHITE_RGB, cx=card_x + 715)
-
-        bar_x1 = card_x + 110
-        bar_x2 = card_x + card_w - 110
-        bar_y1 = card_y + 188
-        bar_y2 = bar_y1 + 14
-        fdraw.rounded_rectangle([bar_x1, bar_y1, bar_x2, bar_y2], radius=7, fill=(52, 48, 42))
-        fill_w = max(14, int((bar_x2 - bar_x1) * progress))
-        fdraw.rounded_rectangle([bar_x1, bar_y1, bar_x1 + fill_w, bar_y2], radius=7, fill=EMERALD_RGB)
-
-        for pill_im, ps, pe in loaded_pills:
-            if ps <= t_sec <= pe:
-                px = (OUT_W - pill_im.width) // 2
-                py = OUT_H - pill_im.height - 20
-                pil_frame.alpha_composite(pill_im, (px, py))
-                break
-
-        writer.write(cv2.cvtColor(np.array(pil_frame.convert("RGB")), cv2.COLOR_RGB2BGR))
-
-    writer.release()
-    cap.release()
-
-    run_cmd(
-        [
-            "ffmpeg",
-            "-y",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-i",
-            str(raw_vid),
-            "-i",
-            str(audio_mp3),
-            "-filter_complex",
-            f"[1:a]adelay=150|150,apad,atrim=0:{exact_dur:.6f},asetpts=PTS-STARTPTS[a]",
-            "-map",
-            "0:v",
-            "-map",
-            "[a]",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "fast",
-            "-crf",
-            "17",
-            "-pix_fmt",
-            "yuv420p",
-            "-r",
-            str(FPS),
-            "-c:a",
-            "pcm_s16le",
-            "-ar",
-            "48000",
-            "-ac",
-            "2",
-            str(out_mkv),
-        ]
-    )
+    tx = 46 - tb[0]
+    ty = (ph - th) // 2 - tb[1] - 1
+    draw.text((tx, ty), text, font=font, fill=WHITE_RGB + (255,))
+    badge.save(badge_path)
+    return badge_path
 
 
-def render_standard_clip(
+def compute_segment_target_dur(seg: Segment, audio_dur: float) -> float:
+    if seg.kind == "start_hold":
+        return audio_dur + 0.50
+    if seg.kind == "end_clip":
+        return audio_dur + 1.00
+    if seg.kind == "fast_wait":
+        return audio_dur + 0.35
+    return audio_dur + 0.30
+
+
+def render_segment_clip(
     seg: Segment,
     input_mp4: Path,
     audio_mp3: Path,
     captions: list[tuple[Path, float, float]],
     exact_dur: float,
     out_mkv: Path,
+    badge_path: Path | None = None,
 ) -> None:
+    """Render one segment with pure speed adjustment (plus subtle start/end hold & fade)."""
     src_dur = seg.src_end - seg.src_start
-    speed = src_dur / exact_dur
 
     if seg.kind == "start_hold":
-        # Pause gracefully on the crisp live dashboard at t=0, then play 0->6.6s smoothly
-        hold_dur = max(1.0, exact_dur - src_dur)
-        retime_chain = (
-            f"tpad=start_mode=clone:start_duration={hold_dur:.6f},"
-            f"fade=t=in:st=0:d=0.45"
-        )
+        # Gently slow down 0->2.9s to ~0.85x after holding on the crisp opening frame
+        motion_dur = src_dur / 0.85
+        if exact_dur > motion_dur + 0.25:
+            hold_dur = exact_dur - motion_dur
+            retime_chain = (
+                f"setpts={1.0 / 0.85:.6f}*PTS,"
+                f"tpad=start_mode=clone:start_duration={hold_dur:.6f},"
+                f"fade=t=in:st=0:d=0.40"
+            )
+        else:
+            retime_chain = f"setpts={exact_dur / src_dur:.6f}*PTS,fade=t=in:st=0:d=0.40"
         delay_ms = 250
     elif seg.kind == "end_clip":
-        # Play 420.5->429.5 at 0.88x, hold on saved-history home view, fade out gently
-        slow_factor = 1.0 / 0.88
+        # Play 365.3->372.8 at ~0.95x, hold cleanly on Tab 1 saved-history frame, fade out
+        slow_factor = 1.0 / 0.95
         motion_dur = src_dur * slow_factor
         hold_dur = max(0.0, exact_dur - motion_dur)
         fade_st = max(0.5, exact_dur - 0.80)
-        pad_part = f",tpad=stop_mode=clone:stop_duration={hold_dur:.6f}" if hold_dur > 0.04 else ""
-        retime_chain = f"setpts={slow_factor:.6f}*PTS{pad_part},fade=t=out:st={fade_st:.3f}:d=0.80"
-        delay_ms = 250
-    elif seg.allow_fast or (0.68 <= speed <= 2.15):
-        pts_factor = exact_dur / src_dur
-        retime_chain = f"setpts={pts_factor:.6f}*PTS"
-        delay_ms = 150
-    elif speed < 0.68:
-        slow_factor = 1.0 / 0.88
-        motion_dur = src_dur * slow_factor
-        hold_dur = max(0.0, exact_dur - motion_dur)
         if hold_dur > 0.04:
-            retime_chain = f"setpts={slow_factor:.6f}*PTS,tpad=stop_mode=clone:stop_duration={hold_dur:.6f}"
+            retime_chain = (
+                f"setpts={slow_factor:.6f}*PTS,"
+                f"tpad=stop_mode=clone:stop_duration={hold_dur:.6f},"
+                f"fade=t=out:st={fade_st:.3f}:d=0.80"
+            )
         else:
-            retime_chain = f"setpts={exact_dur / src_dur:.6f}*PTS"
-        delay_ms = 150
+            retime_chain = (
+                f"setpts={exact_dur / src_dur:.6f}*PTS,"
+                f"fade=t=out:st={fade_st:.3f}:d=0.80"
+            )
+        delay_ms = 250
     else:
+        # Pure continuous speed adjustment for both clip & fast_wait segments
         pts_factor = exact_dur / src_dur
         retime_chain = f"setpts={pts_factor:.6f}*PTS"
-        delay_ms = 150
+        delay_ms = 120
+
+    # Pre-seek 1.5s earlier + accurate filter trim for frame-exact cut alignment across long spans
+    pre_margin = min(1.5, seg.src_start)
+    seek_start = seg.src_start - pre_margin
 
     cmd: list[str] = [
         "ffmpeg",
@@ -649,29 +565,34 @@ def render_standard_clip(
         "-loglevel",
         "error",
         "-ss",
-        f"{seg.src_start:.3f}",
+        f"{seek_start:.3f}",
         "-t",
-        f"{src_dur:.3f}",
+        f"{src_dur + pre_margin + 0.5:.3f}",
         "-i",
         str(input_mp4),
         "-i",
         str(audio_mp3),
     ]
-    for cap_png, _, _ in captions:
-        cmd.extend(["-loop", "1", "-t", f"{exact_dur:.6f}", "-i", str(cap_png)])
+
+    overlay_inputs: list[tuple[Path, str]] = []
+    if badge_path is not None:
+        overlay_inputs.append((badge_path, "x=W-w-28:y=114"))
+    for cap_png, s, e in captions:
+        overlay_inputs.append((cap_png, f"x=(W-w)/2:y=H-h-20:enable='between(t,{s:.3f},{e:.3f})'"))
+
+    for img_path, _ in overlay_inputs:
+        cmd.extend(["-loop", "1", "-t", f"{exact_dur:.6f}", "-i", str(img_path)])
 
     filters: list[str] = [
-        f"[0:v]crop={CROP_W}:{CROP_H}:{CROP_X}:{CROP_Y},"
-        f"pad={OUT_W}:{OUT_H}:1:0:color={PAPER_HEX},"
+        f"[0:v]trim=start={pre_margin:.6f}:duration={src_dur:.6f},setpts=PTS-STARTPTS,"
         f"{retime_chain},fps={FPS},trim=duration={exact_dur:.6f},setpts=PTS-STARTPTS[v0]"
     ]
+
     cur_label = "v0"
-    for i, (_, s, e) in enumerate(captions):
+    for i, (_, overlay_expr) in enumerate(overlay_inputs):
         in_idx = i + 2
         nxt_label = f"v{i + 1}"
-        filters.append(
-            f"[{cur_label}][{in_idx}:v]overlay=x=(W-w)/2:y=H-h-20:enable='between(t,{s:.3f},{e:.3f})'[{nxt_label}]"
-        )
+        filters.append(f"[{cur_label}][{in_idx}:v]overlay={overlay_expr}[{nxt_label}]")
         cur_label = nxt_label
 
     filters.append(f"[{cur_label}]format=yuv420p[vout]")
@@ -725,15 +646,33 @@ def write_srt(global_captions: list[tuple[str, float, float]], srt_path: Path) -
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build borderless narrated & pill-subtitled demo video.")
-    parser.add_argument("--input", type=Path, default=DEFAULT_INPUT)
+    validate_timeline(SEGMENTS)
+
+    parser = argparse.ArgumentParser(
+        description="Edit AgentOps-Harness demo video with speed retiming, AI voiceover, and pill captions."
+    )
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=DEFAULT_INPUT,
+        help="原始录屏视频路径（也可通过环境变量 AGENTOPS_VIDEO_INPUT 指定）",
+    )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--build-dir", type=Path, default=DEFAULT_BUILD_DIR)
+    parser.add_argument("--voice-rate", type=str, default=VOICE_RATE)
     parser.add_argument("--force-tts", action="store_true")
     args = parser.parse_args()
 
-    if not args.input.exists():
-        raise FileNotFoundError(f"Missing input video: {args.input}")
+    input_path: Path | None = args.input
+    if input_path is None:
+        raise FileNotFoundError(
+            "未指定输入原始录屏视频路径。请通过 --input <源录屏.mp4> 参数，"
+            "或设置环境变量 AGENTOPS_VIDEO_INPUT 指定原始 1918x1016 录屏文件路径。"
+        )
+    if not input_path.exists():
+        raise FileNotFoundError(
+            f"找不到输入视频文件：{input_path}。请检查路径，或通过 --input / 环境变量 AGENTOPS_VIDEO_INPUT 重新指定。"
+        )
 
     build_dir: Path = args.build_dir
     audio_dir = build_dir / "audio"
@@ -742,44 +681,84 @@ def main() -> None:
     for d in (build_dir, audio_dir, cap_dir, clips_dir):
         d.mkdir(parents=True, exist_ok=True)
 
-    print(f"[1/4] Synthesizing Chinese AI voiceover for {len(SEGMENTS)} segments...")
-    audio_map = asyncio.run(synth_all_tts(audio_dir, force=args.force_tts))
+    output_path = args.output
+    backup_path = build_dir / "raw_source_backup.mp4"
 
-    print("[2/4] Rendering 1920x940 borderless segments with frosted-charcoal pill captions...")
+    # Prevent in-place read/write truncation by backing up first
+    if input_path.resolve() == output_path.resolve():
+        if not backup_path.exists():
+            print(f"[0/4] Backing up source video to {backup_path}...")
+            shutil.copy2(input_path, backup_path)
+        input_path = backup_path
+
+    src_info = probe_video_info(input_path)
+    src_duration = float(src_info["format"]["duration"])
+    if src_duration < CUT_END_SEC:
+        raise RuntimeError(
+            f"Input video duration ({src_duration:.2f}s) is shorter than CUT_END_SEC ({CUT_END_SEC}s)."
+        )
+
+    print(f"[1/4] Synthesizing Chinese AI voiceover ({VOICE}, rate={args.voice_rate}) for {len(SEGMENTS)} segments...")
+    audio_map = asyncio.run(synth_all_tts(audio_dir, voice_rate=args.voice_rate, force=args.force_tts))
+
+    planned_durations: dict[int, tuple[int, float]] = {}
+    total_planned_dur = 0.0
+    for seg in SEGMENTS:
+        _, audio_dur = audio_map[seg.idx]
+        target_dur = compute_segment_target_dur(seg, audio_dur)
+        n_frames = max(1, round(target_dur * FPS))
+        exact_dur = n_frames / FPS
+        planned_durations[seg.idx] = (n_frames, exact_dur)
+        total_planned_dur += exact_dur
+
+    print(f"      Planned total duration: {total_planned_dur:.2f}s ({total_planned_dur / 60:.2f} min)")
+    if total_planned_dur >= MAX_DURATION_SEC:
+        raise RuntimeError(
+            f"Planned duration {total_planned_dur:.2f}s exceeds limit ({MAX_DURATION_SEC:.2f}s). "
+            f"Increase --voice-rate (e.g. +15%) or shorten narrations."
+        )
+
+    print(f"[2/4] Rendering {OUT_W}x{OUT_H} segments with continuous speed adjustment & pill captions...")
     clip_paths: list[Path] = []
     global_captions: list[tuple[str, float, float]] = []
     global_cursor = 0.0
 
     for seg in SEGMENTS:
         mp3_path, audio_dur = audio_map[seg.idx]
-        if seg.kind == "start_hold":
-            target_dur = audio_dur + 0.70
-        elif seg.kind == "end_clip":
-            target_dur = audio_dur + 1.30
-        else:
-            target_dur = audio_dur + 0.45
-
-        n_frames = max(1, round(target_dur * FPS))
-        exact_dur = n_frames / FPS
+        _, exact_dur = planned_durations[seg.idx]
+        src_dur = seg.src_end - seg.src_start
+        speed_ratio = src_dur / exact_dur
 
         captions = build_segment_captions(seg, exact_dur, audio_dur, cap_dir)
         chunks = split_subtitle_lines(seg.narration, max_chars=24)
         for text, (_, ls, le) in zip(chunks, captions):
             global_captions.append((text, global_cursor + ls, global_cursor + le))
 
+        badge_path: Path | None = None
+        if seg.kind == "fast_wait":
+            badge_path = build_fast_forward_badge(
+                cap_dir / f"seg_{seg.idx:02d}_badge.png",
+                speed_ratio=speed_ratio,
+                real_secs=src_dur,
+            )
+
         out_mkv = clips_dir / f"clip_{seg.idx:02d}.mkv"
         clip_paths.append(out_mkv)
 
         print(
             f"  - Seg {seg.idx:02d} [{seg.kind:10s}] src={seg.src_start:5.1f}-{seg.src_end:5.1f}s "
-            f"audio={audio_dur:5.2f}s -> exact={exact_dur:5.2f}s ({len(captions)} pills)"
+            f"({src_dur:5.1f}s) -> exact={exact_dur:5.2f}s ({speed_ratio:5.2f}x, {len(captions)} pills)"
         )
 
-        if seg.kind == "timelapse":
-            render_timelapse_clip(seg, args.input, mp3_path, captions, exact_dur, n_frames, out_mkv)
-        else:
-            render_standard_clip(seg, args.input, mp3_path, captions, exact_dur, out_mkv)
-
+        render_segment_clip(
+            seg=seg,
+            input_mp4=input_path,
+            audio_mp3=mp3_path,
+            captions=captions,
+            exact_dur=exact_dur,
+            out_mkv=out_mkv,
+            badge_path=badge_path,
+        )
         global_cursor += exact_dur
 
     write_srt(global_captions, build_dir / "subtitles.srt")
@@ -811,7 +790,7 @@ def main() -> None:
     )
 
     print("[4/4] Final encode with broadcast loudness normalization (-16 LUFS)...")
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    staged_final = build_dir / "final_output.mp4"
     run_cmd(
         [
             "ffmpeg",
@@ -839,13 +818,30 @@ def main() -> None:
             "192k",
             "-movflags",
             "+faststart",
-            str(args.output.resolve()),
+            str(staged_final),
         ]
     )
 
-    final_dur = probe_duration(args.output)
-    size_mb = args.output.stat().st_size / (1024 * 1024)
-    print(f"DONE! Output: {args.output} ({final_dur:.2f}s, {size_mb:.1f} MB)")
+    out_info = probe_video_info(staged_final)
+    final_dur = float(out_info["format"]["duration"])
+    v_streams = [s for s in out_info["streams"] if s["codec_type"] == "video"]
+    a_streams = [s for s in out_info["streams"] if s["codec_type"] == "audio"]
+    if not v_streams or not a_streams:
+        raise RuntimeError("Rendered output is missing video or audio stream.")
+    if v_streams[0]["width"] != OUT_W or v_streams[0]["height"] != OUT_H:
+        raise RuntimeError(
+            f"Unexpected output resolution: {v_streams[0]['width']}x{v_streams[0]['height']}"
+        )
+    if final_dur >= 298.0:
+        raise RuntimeError(f"Final duration {final_dur:.2f}s exceeds 5-minute limit.")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_target = output_path.with_suffix(".tmp.mp4")
+    shutil.copy2(staged_final, tmp_target)
+    os.replace(tmp_target, output_path)
+
+    size_mb = output_path.stat().st_size / (1024 * 1024)
+    print(f"DONE! Output: {output_path} ({final_dur:.2f}s, {size_mb:.1f} MB)")
 
 
 if __name__ == "__main__":

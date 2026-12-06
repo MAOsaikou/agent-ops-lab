@@ -218,4 +218,45 @@ test.describe("Phase 3 & 4: 会签质询与封存态布局", () => {
       )
       .toBe(0);
   });
+
+  test("Phase 4: Tab 1 已封存态（含历史记录与裁决改动）在 390×844 与 320×568 下无横向溢出", async ({
+    page,
+  }) => {
+    const expectNoHorizontalOverflow = async (): Promise<void> => {
+      await expect
+        .poll(async () =>
+          page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        )
+        .toBe(true);
+    };
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    // 第 1 条：裁决改动任务并拍板封存（写入历史记录）
+    await page.getByTestId("task-box").fill(CRAFTED_FLIP_TASK);
+    await page.getByTestId("run-button").click();
+    await expect(page.getByTestId("status")).toHaveAttribute("data-status", "awaiting-approval", {
+      timeout: 30_000,
+    });
+    await page.getByTestId("approve").click();
+    await expect(page.getByTestId("status")).toHaveAttribute("data-status", "completed");
+    await expectNoHorizontalOverflow();
+
+    // 第 2 条：再次评审并封存，验证含多条历史卷宗时的已封存态
+    await page.getByTestId("task-box").fill(UNANIMOUS_TASK);
+    await page.getByTestId("run-button").click();
+    await expect(page.getByTestId("status")).toHaveAttribute("data-status", "awaiting-approval", {
+      timeout: 30_000,
+    });
+    await page.getByTestId("approve").click();
+    await expect(page.getByTestId("status")).toHaveAttribute("data-status", "completed");
+    await expectNoHorizontalOverflow();
+
+    // 切换至 320×568 超窄屏，验证已封存态与展开另一套策略后仍无横向溢出
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expectNoHorizontalOverflow();
+    await page.getByTestId("other-strategies").locator("summary").click();
+    await expectNoHorizontalOverflow();
+  });
 });

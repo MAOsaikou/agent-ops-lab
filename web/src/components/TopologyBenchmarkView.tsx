@@ -118,6 +118,7 @@ export function TopologyBenchmarkView({
   readonly pacingEnabled?: boolean;
 }): React.JSX.Element {
   const [evalResult, setEvalResult] = useState<AgentOpsEvalResponse | null>(null);
+  const [evalMode, setEvalMode] = useState<"deterministic" | "live">("deterministic");
   const [campaignResult, setCampaignResult] = useState<SimShopCompareResponse | null>(null);
   const [campaignScenarioScope, setCampaignScenarioScope] = useState<"all" | SimShopScenarioName>("all");
   const [campaignSeedInput, setCampaignSeedInput] = useState<string>("7");
@@ -188,7 +189,7 @@ export function TopologyBenchmarkView({
 
     try {
       const [evalRes, compareRes] = await Promise.all([
-        runAgentOpsEval({ topologies: ALL_EVAL_TOPOLOGIES }),
+        runAgentOpsEval({ topologies: ALL_EVAL_TOPOLOGIES, useLive: evalMode === "live" }),
         compareSimShopCampaign({
           ...(campaignScenarioScope === "all" ? {} : { scenario: campaignScenarioScope }),
           seed,
@@ -313,8 +314,44 @@ export function TopologyBenchmarkView({
 
         <div className="flex flex-col gap-3 p-3.5 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex flex-wrap items-end gap-2.5">
-              <div>
+            <div className="flex min-w-0 flex-wrap items-end gap-2.5">
+              <div className="min-w-0">
+                <div className="mb-1 text-[11px] font-medium text-ink-500">
+                  Part A 评测模式
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="arena-eval-mode-deterministic"
+                    aria-pressed={evalMode === "deterministic"}
+                    onClick={() => setEvalMode("deterministic")}
+                    className={cn(
+                      "rounded-lg px-2.5 py-1.5 text-left text-[11.5px] font-medium ring-1 ring-inset transition-colors",
+                      evalMode === "deterministic"
+                        ? "bg-jade-600 text-paper-50 ring-jade-600"
+                        : "bg-paper-100 text-ink-700 ring-paper-300 hover:bg-paper-150",
+                    )}
+                  >
+                    确定性快速基准（~2秒，推荐演示）
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="arena-eval-mode-live"
+                    aria-pressed={evalMode === "live"}
+                    onClick={() => setEvalMode("live")}
+                    className={cn(
+                      "rounded-lg px-2.5 py-1.5 text-left text-[11.5px] font-medium ring-1 ring-inset transition-colors",
+                      evalMode === "live"
+                        ? "bg-ochre-600 text-paper-50 ring-ochre-600"
+                        : "bg-paper-100 text-ink-700 ring-paper-300 hover:bg-paper-150",
+                    )}
+                  >
+                    真实模型联调（约1–3分钟）
+                  </button>
+                </div>
+              </div>
+
+              <div className="min-w-0">
                 <div className="mb-1 text-[11px] font-medium text-ink-500">
                   Part B 博弈对比场景范围
                 </div>
@@ -382,6 +419,15 @@ export function TopologyBenchmarkView({
               </ActionButton>
             </div>
           </div>
+
+          {evalMode === "live" ? (
+            <div
+              data-testid="arena-live-mode-hint"
+              className="rounded-xl border border-ochre-500/35 bg-ochre-100/60 px-3 py-2 text-[11.5px] text-ochre-700"
+            >
+              真实模型联调模式：点击运行后将使用已配置的外部大模型执行 Part A 评测，预计耗时约 1–3 分钟，请耐心等待。
+            </div>
+          ) : null}
 
           {error === null ? null : (
             <div

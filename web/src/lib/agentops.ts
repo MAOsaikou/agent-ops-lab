@@ -820,6 +820,7 @@ export function compareSimShopCampaign(input?: {
 export function runAgentOpsEval(input?: {
   readonly topologies?: readonly EvalTopologyName[];
   readonly limit?: number;
+  readonly useLive?: boolean;
   readonly includeCampaign?: boolean;
   readonly campaignScenario?: SimShopScenarioName;
   readonly campaignSeed?: number;
@@ -827,6 +828,7 @@ export function runAgentOpsEval(input?: {
   const payload: Record<string, unknown> = {};
   if (input?.topologies !== undefined) payload.topologies = input.topologies;
   if (input?.limit !== undefined) payload.limit = input.limit;
+  if (input?.useLive !== undefined) payload.useLive = input.useLive;
   if (input?.includeCampaign !== undefined) payload.includeCampaign = input.includeCampaign;
   if (input?.campaignScenario !== undefined) payload.campaignScenario = input.campaignScenario;
   if (input?.campaignSeed !== undefined) payload.campaignSeed = input.campaignSeed;

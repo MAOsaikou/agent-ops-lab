@@ -8,7 +8,7 @@ export function Panel({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-paper-300/80 bg-paper-50 shadow-card",
+        "min-w-0 rounded-2xl border border-paper-300/80 bg-paper-50 shadow-card",
         className,
       )}
       {...rest}

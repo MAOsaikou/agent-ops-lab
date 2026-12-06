@@ -1678,7 +1678,7 @@ export function AgentOpsConsole(): React.JSX.Element {
         </div>
       </Panel>
 
-      <div className="order-1 grid gap-2.5 sm:gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="order-1 grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-2.5 sm:gap-4">
           {busy && !inPlaceRun ? (() => {
             const latestEvent = streamEvents.at(-1) ?? null;
@@ -2307,9 +2307,9 @@ export function AgentOpsConsole(): React.JSX.Element {
             />
 
             <details data-testid="review-audit" open={run === null || (busy && !inPlaceRun)} className="p-3 sm:p-4"><summary className="cursor-pointer text-xs font-semibold text-ink-700">查看商品证据、核算台账与修正记录</summary>
-            <div className="mt-3 flex flex-col gap-3">
-              <div className="grid gap-3.5 lg:grid-cols-2">
-                <div className="rounded-xl border border-paper-300 bg-paper-100/50 p-4">
+            <div className="mt-3 flex min-w-0 flex-col gap-3">
+              <div className="grid min-w-0 gap-3.5 lg:grid-cols-2">
+                <div className="min-w-0 rounded-xl border border-paper-300 bg-paper-100/50 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[14.5px] font-semibold text-ink-900">
                       一、商品证据与待确认项
@@ -2387,7 +2387,7 @@ export function AgentOpsConsole(): React.JSX.Element {
                   <CredentialLine events={visibleEvents} nodeId="research" run={run} />
                 </div>
 
-                <div className="rounded-xl border border-paper-300 bg-paper-100/50 p-4">
+                <div className="min-w-0 rounded-xl border border-paper-300 bg-paper-100/50 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[14.5px] font-semibold text-ink-900">
                       二、成本与保本价
@@ -2470,8 +2470,8 @@ export function AgentOpsConsole(): React.JSX.Element {
                 </div>
               </div>
 
-              <div className="grid gap-3.5 lg:grid-cols-2">
-                <div className="rounded-xl border border-paper-300 bg-paper-100/50 p-4">
+              <div className="grid min-w-0 gap-3.5 lg:grid-cols-2">
+                <div className="min-w-0 rounded-xl border border-paper-300 bg-paper-100/50 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[14.5px] font-semibold text-ink-900">
                       三、三套报价
@@ -2537,7 +2537,7 @@ export function AgentOpsConsole(): React.JSX.Element {
                   <CredentialLine events={visibleEvents} nodeId="market" run={run} />
                 </div>
 
-                <div className="rounded-xl border border-paper-300 bg-paper-100/50 p-4">
+                <div className="min-w-0 rounded-xl border border-paper-300 bg-paper-100/50 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[14.5px] font-semibold text-ink-900">
                       四、风控复核
@@ -2617,8 +2617,8 @@ export function AgentOpsConsole(): React.JSX.Element {
                       </div>
                     }
                   />
-                  <div className="grid gap-4 px-3.5 pt-4 pb-1 sm:px-5 lg:grid-cols-2">
-                <div className="flex flex-col gap-2.5">
+                  <div className="grid min-w-0 gap-4 px-3.5 pt-4 pb-1 sm:px-5 lg:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-2.5">
                   <div className="text-[12.5px] font-semibold text-ink-800">
                     候选标题
                   </div>
@@ -2637,7 +2637,7 @@ export function AgentOpsConsole(): React.JSX.Element {
                   </p>
                 </div>
 
-                <div className="flex flex-col gap-2.5">
+                <div className="flex min-w-0 flex-col gap-2.5">
                   <div className="text-[12.5px] font-semibold text-ink-800">
                     五条卖点
                   </div>
@@ -2662,7 +2662,7 @@ export function AgentOpsConsole(): React.JSX.Element {
           )}
         </div>
 
-        <aside className="flex flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-32px)] xl:overflow-auto">
+        <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-32px)] xl:overflow-auto">
           <Panel>
             <PanelHead
               title="最近几次"
@@ -2697,13 +2697,13 @@ export function AgentOpsConsole(): React.JSX.Element {
                         void openRunFromHistory(item.id);
                       }}
                       className={cn(
-                        "rounded-xl border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                        "w-full min-w-0 rounded-xl border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                         run?.id === item.id
                           ? "border-seal-500/50 bg-paper-100"
                           : "border-transparent bg-paper-100/50 hover:border-paper-300 hover:bg-paper-100",
                       )}
                     >
-                      <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <Pill tone={itemStatus.tone}>{itemStatus.label}</Pill>
                         <span className="tabular text-[11px] font-semibold text-ink-800">
                           {item.priceCents > 0
@@ -2712,10 +2712,10 @@ export function AgentOpsConsole(): React.JSX.Element {
                           · 毛利 {String(Math.round(item.margin * 100))}%
                         </span>
                       </div>
-                      <div className="mt-1 line-clamp-2 text-[11.5px] font-medium text-ink-800">
+                      <div className="mt-1 line-clamp-2 break-words text-[11.5px] font-medium text-ink-800">
                         {item.taskText}
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-[10px] text-ink-400 tabular">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-ink-400 tabular">
                         <Clock3 className="h-3 w-3" />
                         <span>{new Date(item.createdAt).toLocaleTimeString()}</span>
                         <span>{item.loops} 轮修正</span>
@@ -2757,20 +2757,20 @@ export function AgentOpsConsole(): React.JSX.Element {
                       <li
                         key={event.seq}
                         data-testid={`event-item-${String(event.seq)}`}
-                        className="rounded-xl border border-paper-200 bg-paper-100/60 px-3 py-2"
+                        className="min-w-0 rounded-xl border border-paper-200 bg-paper-100/60 px-3 py-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="text-[12px] font-semibold text-ink-900">
+                          <span className="min-w-0 break-words text-[12px] font-semibold text-ink-900">
                             {displayTitle}
                           </span>
                           {agentName === null ? null : <Pill tone="ink">{agentName}</Pill>}
                         </div>
-                        <details className="mt-1">
+                        <details className="mt-1 min-w-0">
                           <summary className="cursor-pointer select-none text-[11px] text-ink-400 hover:text-ink-600">
                             详情
                           </summary>
                           {event.detail.trim().length === 0 ? null : (
-                            <p className="mt-1 text-[11px] leading-relaxed text-ink-600">
+                            <p className="mt-1 break-words text-[11px] leading-relaxed text-ink-600">
                               {event.detail}
                             </p>
                           )}
@@ -2818,11 +2818,11 @@ export function AgentOpsConsole(): React.JSX.Element {
                   <details
                     key={agent.id}
                     data-testid={`role-card-${agent.id}`}
-                    className="group rounded-xl border border-paper-200/90 bg-paper-100/50 px-3 py-2"
+                    className="group min-w-0 rounded-xl border border-paper-200/90 bg-paper-100/50 px-3 py-2"
                   >
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 select-none">
-                      <span className="text-[12px] font-semibold text-ink-900">{agent.name}</span>
-                      <div className="flex items-center gap-1">
+                    <summary className="flex min-w-0 cursor-pointer list-none items-center justify-between gap-2 select-none">
+                      <span className="min-w-0 truncate text-[12px] font-semibold text-ink-900">{agent.name}</span>
+                      <div className="flex shrink-0 items-center gap-1">
                         {calls > 0 ? <Pill tone="jade">做过 {calls} 次</Pill> : <Pill tone="plain">待命</Pill>}
                         {fails > 0 ? <Pill tone="seal">未过 {fails} 次</Pill> : null}
                         <span className="ml-1 text-[10.5px] text-ink-400 group-open:text-ink-600">
@@ -2836,10 +2836,10 @@ export function AgentOpsConsole(): React.JSX.Element {
                         {agent.tools.map((tool) => (
                           <span
                             key={tool}
-                            className="inline-flex items-center gap-1 rounded bg-paper-200/75 px-1.5 py-0.5 text-[10px] text-ink-700"
+                            className="inline-flex max-w-full flex-wrap items-center gap-1 rounded bg-paper-200/75 px-1.5 py-0.5 text-[10px] text-ink-700"
                           >
                             <span>{prettyToolName(tool, catalog)}</span>
-                            <code className="font-mono text-[9.5px] text-ink-400">{tool}</code>
+                            <code className="break-all font-mono text-[9.5px] text-ink-400">{tool}</code>
                           </span>
                         ))}
                       </div>
@@ -2859,10 +2859,10 @@ export function AgentOpsConsole(): React.JSX.Element {
             核算与风控使用本地规则；模型可辅助提问和写文案，失败会标明规则兜底。台面默认停在「需我拍板」。
           </span>
         </div>
-        <div className="flex items-center gap-3 font-mono text-[10.5px] text-ink-400">
+        <div className="flex min-w-0 max-w-full items-center gap-3 font-mono text-[10.5px] text-ink-400">
           {run === null ? null : (
-            <details data-testid="run-proof" className="text-right">
-              <summary className="cursor-pointer select-none text-ink-500 hover:text-ink-800">
+            <details data-testid="run-proof" className="min-w-0 max-w-full text-left sm:text-right">
+              <summary className="cursor-pointer select-none break-words text-ink-500 hover:text-ink-800">
                 卷宗 {run.id} · {currentStatus === "running" ? "实时指纹（未封存）" : "指纹"}{" "}
                 {shortHash(run.fingerprint, 12)} · 查看凭证
               </summary>

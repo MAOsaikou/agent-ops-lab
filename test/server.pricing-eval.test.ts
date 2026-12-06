@@ -134,4 +134,68 @@ describe("POST /api/agentops/eval", () => {
     });
     expect(overLimit.status).toBe(400);
   });
+
+  test("skips live LLM calls and returns deterministic results fast when useLive is false even if live model is configured", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "pricing-eval-no-live-"));
+    let resolveCalls = 0;
+    let completeCalls = 0;
+    const baseSettings = openLlmSettingsStore(null, {});
+    const spySettings = {
+      ...baseSettings,
+      resolve() {
+        resolveCalls += 1;
+        return {
+          model: "deepseek-chat",
+          baseUrl: "http://mock.invalid",
+          client: {
+            async complete() {
+              completeCalls += 1;
+              throw new Error("Should not call external LLM when useLive is false");
+            },
+          },
+        };
+      },
+    };
+
+    const app = createPricingApp({
+      store: openPlanStore(path.join(dir, "plans")),
+      agentRuns: memoryAgentRunStore(),
+      llmSettings: spySettings,
+      now: () => new Date("2026-11-12T00:00:00.000Z"),
+    });
+
+    const started = Date.now();
+    const response = await app.request("/api/agentops/eval", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        topologies: ["rule", "single-agent", "collab-no-review", "collab-with-review"],
+        limit: 2,
+        useLive: false,
+      }),
+    });
+    const elapsedMs = Date.now() - started;
+
+    expect(response.status).toBe(200);
+    expect(resolveCalls).toBe(0);
+    expect(completeCalls).toBe(0);
+    expect(elapsedMs).toBeLessThan(5_000);
+
+    const body = (await response.json()) as {
+      summary: Record<string, { totalPromptTokens: number; totalCompletionTokens: number; totalCases: number }>;
+      caseDetails: readonly { topology: string }[];
+    };
+    expect(Object.keys(body.summary)).toEqual([
+      "rule",
+      "single-agent",
+      "collab-no-review",
+      "collab-with-review",
+    ]);
+    expect(body.caseDetails).toHaveLength(8);
+    for (const metrics of Object.values(body.summary)) {
+      expect(metrics.totalCases).toBe(2);
+      expect(metrics.totalPromptTokens).toBe(0);
+      expect(metrics.totalCompletionTokens).toBe(0);
+    }
+  });
 });

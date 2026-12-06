@@ -864,7 +864,7 @@ def build_deck() -> None:
     add_paragraphs(
         perf_tf,
         [
-            ("• 测试覆盖：", "Vitest 71 文件 / 446 项测试 100% 通过（含 DAG 视图单测）；Playwright 6 个 Spec / 41 项端到端用例。"),
+            ("• 测试覆盖：", "Vitest 71 文件 / 448 项测试 100% 通过（含 DAG 视图与 eval 模式切换单测）；Playwright 6 个 Spec / 44 项端到端用例。"),
             ("• 高吞吐低延迟：", "SQLite WAL 中位 32,555 events/s（超预算 6.5×）；调度 p95 = 0.288 ms；结算 p95 = 0.0132 ms；SSE p50 = 15 ms。"),
         ],
         title_pt=10.2, body_pt=9.8, title_color=C_JADE, body_color=C_INK, space_after_pt=2,
@@ -1049,7 +1049,7 @@ def build_deck() -> None:
     add_rect(s14_live, 0.45, 6.26, 12.43, 0.50, C_SOFT_BG, C_BORDER, 0.75, rounded=True)
     add_textbox(
         s14_live, 0.65, 6.28, 12.03, 0.46,
-        text="所有 Live 评测已通过 pnpm eval:live-report 录制脱敏 Cassette 至 artifacts/，评委无需 API Key 即可 100% 离线复现逐案响应。",
+        text="离线复现：pnpm eval:live-report -- --replay-cassette artifacts/deepseek-eval-cassette.json，无需 API Key 即可 100% 复现逐案响应。",
         size_pt=10.5, bold=True, color=C_PRIMARY_DARK, valign=MSO_ANCHOR.MIDDLE,
     )
 
@@ -1140,7 +1140,7 @@ def build_deck() -> None:
         tf13a_l2,
         [
             ("零密钥本地试点与三步渐进落地路径\n", ""),
-            ("• 零门槛核验：", "pnpm install && pnpm dev 离线运行全套三大工作台；支持 pnpm test（446 项）、pnpm bench:concurrency 与脱敏 Cassette 离线复现。"),
+            ("• 零门槛核验：", "pnpm install; pnpm dev 离线运行全套三大工作台；支持 pnpm test（448 项）、pnpm bench:concurrency 与脱敏 Cassette 离线复现。"),
             ("• 赛后渐进试点：", "① 历史选品账单离线对账 → ② 人工 Excel 双轨试算对照 → ③ 接入授权只读 MCP 费率/库存插件。"),
         ],
         title_pt=11.0, body_pt=10.3, title_color=C_JADE, body_color=C_INK, space_after_pt=4, line_spacing=1.18,
@@ -1169,7 +1169,7 @@ def build_deck() -> None:
         [
             ("核心团队协同：三分拙劲破天下（冯茂盛 · 陈子浩 · 丁泓江）\n", ""),
             ("• 全栈自主研发：", "独立完成事件溯源内核、电商会签/博弈模板、实时 SSE 17 节点 DAG 控制台与自动化测试/压测管线。"),
-            ("• 工程质量沉淀：", "严格执行 pstack 工程规范，交付 71 文件 / 446 项单测、41 项 E2E 浏览器实机断言与零密钥离线复现闭环。"),
+            ("• 工程质量沉淀：", "严格执行 pstack 工程规范，交付 71 文件 / 448 项单测、44 项 E2E 浏览器实机断言与零密钥离线复现闭环。"),
         ],
         title_pt=10.8, body_pt=10.1, title_color=C_OCHRE, body_color=C_INK, space_after_pt=4, line_spacing=1.18,
     )

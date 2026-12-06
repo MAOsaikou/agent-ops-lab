@@ -71,13 +71,15 @@ pnpm dev
 
 > 分析这个拼多多商品是否值得上架：链接 + 分享文案。采购 16 元，包材 1.5 元，快递 6.5 元，目标毛利 30%，推广预算 30 元，可周转资金 300 元。
 
-界面会实时给出：调度了哪个 Agent、为什么选它、调用了什么工具、验证通过与否、是否进入 Self-Loop、报告与指纹。
+界面会实时给出：调度了哪个 Agent、为什么选它、调用了什么工具、**实时 17 节点 DAG 工作流状态图**（有序 SSE 事件驱动、支持点击节点溯源、展示三方质询扇出与 `risk-gate → adjust-loop` 定向修正环）、验证通过与否、是否进入 Self-Loop、报告与指纹。
 
 ## 无链接资料与协作证据
 
-商品还没上架时，可直接在「没有链接？按项填写」录入资料，也可写下已知信息后点「让助手问我」。助手先补齐商品名、进货成本、单件运费和同类参考价；核对其余试算假设后才开始评审。明确填写的零运费、包材、广告预算、日单量和周转资金会保留。
+商品还没上架时，可直接在「没有链接？按项填写」录入资料，也可写下已知信息后点「让助手问我」。助手先补齐商品名、进货成本、单件运费和同类参考价；填写多个缺失条件后，可点击「**一键补全已填（N 项）并重评**」在单次请求内批量补全并防止画面跳动，核对其余试算假设后开始评审。明确填写的零运费、包材、广告预算、日单量和周转资金会保留。
 
 采购、定价、推广分别执行分析，交付每套报价的情景数值；市场报价责任人逐项回应质询，风控再裁决。界面显示各方执行次数、基准与压力 p10、毛利、未消除异议和裁决对照。压力情景仍是本地规则假设；未消除的失败项保持失败。旧的直接试算入口仍可使用，会明确展示演示假设。
+
+在「**3. 多 Agent vs 单 Agent 评测竞技场**」标签页中，支持切换 Part A 评测模式：默认为「**确定性快速基准（~2秒，推荐演示）**」（传 `useLive: false`），确保在无 API Key 或已配置大模型时均可在 2 秒内完成 4 拓扑消融对照；也可手动切换为「**真实模型联调（约1–3分钟）**」（传 `useLive: true`）进行在线大模型实测。
 
 ## 模型配置（可选）
 
@@ -94,8 +96,20 @@ AGENTOPS_LLM_API_KEY=local
 配好后，资料助手可让模型组织缺项问法（缺项判断仍由规则决定，失败或超时回退）；「文案」节点交给模型生成，输出先过校验（平台字数上限、极限词黑名单、JSON 结构），不合格就回退规则文案并留下 `llm.fallback` 事件。平台不会把规则结果伪装成模型推理。
 
 ```bash
-pnpm lint && pnpm typecheck && pnpm test   # 120 个测试
-pnpm e2e                                   # 自动启动隔离服务；先关闭占用同端口的 dev
+# 静态检查、类型检查与 71 个测试文件 / 448 项单元与属性测试
+# （Windows PowerShell 5.1 请使用 `;` 分隔命令）
+pnpm lint
+pnpm typecheck
+pnpm test
+
+# 浏览器端到端场景（6 个 Spec / 44 项用例；自动启动隔离服务，先关闭占用同端口的 dev）
+pnpm e2e
+
+# 并发调度压测（3.01× 并行 DAG 加速、10 路 Gate 竞态与 50 并发 HTTP 验签）
+pnpm bench:concurrency
+
+# 真模型消融评测（支持离线回放脱敏 Cassette，无需 API Key）
+pnpm eval:live-report -- --replay-cassette artifacts/deepseek-eval-cassette.json
 ```
 
 ## 几十秒看懂数字打哪来
@@ -123,18 +137,43 @@ pnpm e2e                                   # 自动启动隔离服务；先关�
 ## 接口
 
 ```
-POST /api/agentops/intake             评审前检查资料并追问缺项；不创建运行
-GET  /api/agentops/catalog            Agent 团队、工具注册表、默认工作流
-POST /api/agentops/runs               传 {task, autoApprove?, collaboration?, budgetCeiling?, modelReview?, retrieval?}，执行一次完整编排（支持 accept: text/event-stream 流式响应）
-POST /api/agentops/runs/stream        同上，专用于 SSE 事件流返回
-GET  /api/agentops/runs               运行列表
-GET  /api/agentops/runs/:id           单次运行：调度、事件、验证、循环、产物、指纹
-GET  /api/agentops/runs/:id/events    只取事件链与指纹
+# 基础健康检查与资料预检
+GET  /api/health                                  服务健康状态检查
+GET  /api/platforms                               平台预设：抽成、支付费、退货率、标题字数上限
+POST /api/intake                                  兼容旧版商品输入预检入口
+POST /api/agentops/intake                         评审前检查资料并追问缺项；不创建运行
 
-GET  /api/platforms                   平台预设：抽成、支付费、退货率、标题字数上限
-POST /api/plans                       传一份商品输入，返回三套方案 + 过程 + 指纹
-GET  /api/plans/:id/export.csv        导出价格表（带 BOM，Excel 直接开）
+# 单品多维会签台编排与大模型配置
+GET  /api/agentops/catalog                        Agent 团队、工具注册表、默认工作流与协作 DAG
+GET  /api/agentops/llm                            读取当前 LLM 连接状态（脱敏显示）
+POST /api/agentops/llm                            更新运行时 LLM 连接配置
+POST /api/agentops/llm/test                       测试当前 LLM 端点连通性
+GET  /api/agentops/runs                           运行列表
+POST /api/agentops/runs                           传 {task, autoApprove?, collaboration?, budgetCeiling?, modelReview?, retrieval?}，执行一次完整编排（支持 SSE）
+POST /api/agentops/runs/stream                    同上，专用于 SSE 事件流返回
+GET  /api/agentops/runs/:id                       单次运行：调度、事件、验证、循环、产物、指纹
+GET  /api/agentops/runs/:id/events                只取事件链与指纹
+POST /api/agentops/runs/:id/decision              掌柜人工拍板门提交决策（{decision: "approve"|"reject", candidateId?}，冲突返 409）
+POST /api/agentops/eval                           运行 Part A/Part B 4 拓扑消融评测（支持 useLive 切换）
+
+# 本地方案存档与导出
+GET  /api/plans                                   历史试算方案列表
+POST /api/plans                                   传一份商品输入，返回三套方案 + 过程 + 指纹
+GET  /api/plans/:id                               读取单份试算方案详情
+POST /api/plans/:id/lock                          锁定选定方案（已锁定返 409）
+GET  /api/plans/:id/export.csv                    导出价格表（带 BOM，Excel 直接开）
+
+# SimShop 8 回合动态市场与供应链博弈
+GET  /api/simshop/scenarios                       获取 3 类危机剧本说明（spring / supplycut / pricewar）
+GET  /api/simshop/runs                            SimShop 历史博弈运行列表
+POST /api/simshop/runs                            启动一次 8 回合博弈（支持 sourceProduct 桥接输入）
+GET  /api/simshop/runs/:runId                     获取单次博弈全部回合详情与过程帧
+GET  /api/simshop/runs/:runId/ledger              获取回合防篡改账本与 SHA-256 哈希链
+POST /api/simshop/runs/:runId/rounds/:round/commit 检验或尝试篡改已封存回合（冲突返 HTTP 409 round-locked）
+POST /api/simshop/compare                         运行 Part B 4 拓扑 8 回合博弈横向对比
 ```
+
+> 另 `src/server/app.ts` 保留早期独立 SimShop 内核事件流接口（`GET /api/health`、`GET /api/mode`、`GET/POST /api/runs`、`GET /api/runs/:runId`、`GET /api/runs/:runId/ledger`、`GET /api/runs/:runId/events`、`GET /api/runs/:runId/stream`、`POST /api/runs/:runId/rounds/:round/commit`），供回归测试与内核直连参考。
 
 ### 运行选项与安全排除说明
 

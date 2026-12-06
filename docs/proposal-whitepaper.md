@@ -561,11 +561,11 @@ function finishCommit(event: StoredEvent, runId: RunId, round: number, decisionH
 
 > **图 6-2 说明（单品多维会签台 · 实时 DAG 状态图、多方会签质询与掌柜拍板）**：运行便携保温杯高毛利决策反转用例后，界面实时同步展示 **P1-1 落地的 17 节点 DAG 工作流编排状态可视化图**（由有序 SSE / 事件流驱动，直观呈现“市场报价 → 采购/定价/增长三方并行质询扇出 → 逐项回应汇聚”、“`risk-gate → adjust-loop` 定向修正环”以及当前停在 `approval` 节点的「待拍板」高亮与点击节点溯源明细，且内置横向滚动保证 `320px` 超窄屏零溢出）；上方掌柜拍板门锁定推荐方案从“跟价”改判为“稳价（`profit`）”，下方展开的「会签质询」面板完整展示三方压力情景重估、市场分析师逐项回应以及留存风险清单，并支持“通过/驳回”拍板封存或一键带入 SimShop 8 回合沙盘。
 
-![图 6-3 8 回合动态市场与供应链博弈沙盘：主供断供三轮议价与热升级轨](../artifacts/whitepaper/03-simshop-supplycut.png)
+![图 6-3：8 回合动态市场与供应链博弈沙盘：主供断供三轮议价与热升级轨](../artifacts/whitepaper/03-simshop-supplycut.png)
 
 > **图 6-3 说明（SimShop 8 回合博弈 · 断供三轮议价与热升级）**：承接单品会签上下文切入 SimShop 后选择 `supplycut` 剧本 + `steady` 画像运行，页面明确展示 7 步核心编排管线；第 2~3 回合主供应商产能归零后，规划器自动唤醒 `supply-negotiation` 子工作流，与主/备供应商展开最多 3 轮让步报价（呈现 `accept` / `counter` / `walk` 判决及「合规话术（未泄露底价）」脱敏校验），同时上方展示第 1 回合复盘触发的 `pricer@1.0.0 → pricer@1.0.1` 运行时热升级轨迹与新旧 `toPromptHash`，8 回合最终斩获 `+¥641.40` 总利润。
 
-![图 6-4 8 回合动态市场与供应链博弈沙盘：价格战负边际归零拦截与 HTTP 409 防篡改铁证](../artifacts/whitepaper/04-simshop-pricewar-tamper.png)
+![图 6-4：8 回合动态市场与供应链博弈沙盘：价格战负边际归零拦截与 HTTP 409 防篡改铁证](../artifacts/whitepaper/04-simshop-pricewar-tamper.png)
 
 > **图 6-4 说明（SimShop 8 回合博弈 · 价格战归零仲裁与防篡改账本冲突）**：切换至 `pricewar` 恶性价格战剧本，沙盘 `marginalBids` 仲裁台测算跟降与投流边际收益均为负值，在第 3 回合果断实施「负边际归零拦截（0 元分配）」，最终守住 `+¥581.60` 利润；点击第 1 回合账本上的「尝试重做/篡改」按钮后，后端幂等锁拒绝改写历史并真实返回 **`HTTP 409 (round-locked)`**，页面同步打印 `storedDecisionHash` 与 `lockedRoundHash` 冲突铁证。
 
@@ -590,7 +590,7 @@ function finishCommit(event: StoredEvent, runId: RunId, round: number, decisionH
 1. **决策准确率与防亏能力跃升**：在冻结 12 案单品上架难题评测中（统一预算上限下），完整多 Agent 会签方案（`collab-with-review`）将通过率从静态规则（`rule`）与单 Agent（`single-agent`）的 **58.3%（7/12）** 提升至 **100.0%（12/12）**，漏检率与无依据结论率均为 **0.0%**，显著消除了资金极度匮乏与超长账期下的误选风险；在 `deepseek-flash` 真模型实测下同样达成 **12/12 (100.0%)**、0 预算熔断与 **87.5%** 格式/幻觉自愈率。
 2. **危机博弈抗损与盈利表现领跑**：在 SimShop 8 回合 × 3 场景动态市场实战中（`seed = 7`），完整方案斩获全场最高三场景总利润 **+¥1,793.00** 与最高期末平均现金 **¥5,597.67**；面对断供与恶性价格战，通过按需 3 轮议价（4/16 笔成交）、负边际归零拦截及跨回合版本热升级（3 次），大幅领先静态规则的 **-¥889.10** 与单 Agent 的 **+¥1,354.20**。
 3. **透明编排可视化与跨行业适配闭环**：单品会签台内置六大电商平台规则与实时 SSE 驱动的 **17 节点 DAG 工作流状态可视化图**（支持三方扇出/修正环高亮、状态脉冲、点击节点溯源与 `320px` 零溢出），配合无链接缺项追问、CSV 报价导出与一键桥接沙盘形成完整决策闭环；同时第二验证模板 `src/templates/meeting/` 在零电商语义下独立跑通 4 节点编排与哈希封存，实证内核跨行业可复用性。
-4. **可信度与高并发工程韧性达标**：全仓库 **71 个测试文件 / 446 项单元测试**（含新增 `test/web.workflow-dag.test.ts` 3 项、`fast-check` 属性不变量、崩溃断点恢复、MCP 进程击杀降级）与 **6 个 Spec / 41 项 Playwright 端到端用例**（`collaboration-sealed.spec.ts` 已新增实时 DAG 实机断言，覆盖 `320px` 超窄屏与并发竞态）全部可复现验证；并行 DAG 较串行实现 **3.01×** 加速，SQLite WAL 事件追加实测中位吞吐 **32,555 events/s**，8 回合重放中位仅 **0.531 ms**。
+4. **可信度与高并发工程韧性达标**：全仓库 **71 个测试文件 / 448 项单元测试**（含 `test/web.workflow-dag.test.ts`、`test/server.pricing-eval.test.ts`、`fast-check` 属性不变量、崩溃断点恢复、MCP 进程击杀降级）与 **6 个 Spec / 44 项 Playwright 端到端用例**（`collaboration-sealed.spec.ts` 已包含实时 DAG 与窄屏回归实机断言，覆盖 `320px` / `390px` 窄屏与并发竞态）全部可复现验证；并行 DAG 较串行实现 **3.01×** 加速，SQLite WAL 事件追加实测中位吞吐 **32,555 events/s**，8 回合重放中位仅 **0.531 ms**。
 
 #### 零密钥本地试点部署与后续验证方案
 
@@ -598,7 +598,7 @@ function finishCommit(event: StoredEvent, runId: RunId, round: number, decisionH
 
 - **三步零密钥本地启动**：在任意 `Node.js >= 22` + `pnpm >= 10` 环境中依次执行 `git clone`（或进入提交包 `./源码/`）→ `pnpm install` → `pnpm dev`，打开 `http://127.0.0.1:47322` 即可在零外部 API Key 条件下完整体验单品会签、实时 DAG 状态图、SimShop 8 回合博弈（含 HTTP 409 防篡改检验）与 4 拓扑评测竞技场。
 - **脱敏核验与隐私边界**：本地试点默认采用离线确定性规则算账，绝不主动爬取外网商品页或上传商户采购底价；当试点团队按需接入自有 OpenAI-compatible 模型端点时，仅传递脱敏后的结构化商品与约束参数，并由 `EvidenceLedger` 禁数字幻觉校验、`screenTalk()` 谈判底价脱敏与网关 SSRF/RCE 隔离防线守住商业数据安全边界。
-- **可复现证据链与渐进试点计划**：评审与试点方可通过 `pnpm test --run`（71 文件 / 446 项）、`pnpm e2e`（6 Spec / 41 项）、`pnpm bench:concurrency` 与 `pnpm eval:live-report`（支持脱敏 Cassette 离线回放）独立复核全部指标；赛后真实业务验证将严格遵循“① 离线历史选品账单对账复盘 → ② 小范围脱敏双轨试算（人工 Excel 对比平台会签）→ ③ 接入商户授权的受控只读 MCP 费率/库存插件”三步渐进推进。
+- **可复现证据链与渐进试点计划**：评审与试点方可通过 `pnpm test --run`（71 文件 / 448 项）、`pnpm e2e`（6 Spec / 44 项）、`pnpm bench:concurrency` 与 `pnpm eval:live-report -- --replay-cassette artifacts/deepseek-eval-cassette.json`（支持脱敏 Cassette 离线回放）独立复核全部指标；赛后真实业务验证将严格遵循“① 离线历史选品账单对账复盘 → ② 小范围脱敏双轨试算（人工 Excel 对比平台会签）→ ③ 接入商户授权的受控只读 MCP 费率/库存插件”三步渐进推进。
 
 ### 7.2 具体应用案例介绍
 
@@ -623,8 +623,8 @@ function finishCommit(event: StoredEvent, runId: RunId, round: number, decisionH
 
 | 测试层级 | 验证命令 | 实测规模与通过状态 | 核心覆盖断言与工程防线 |
 | :--- | :--- | :--- | :--- |
-| **单元测试与属性测试** | `pnpm test --run` | **71 个测试文件 / 446 项测试 100% 通过** | • 引擎内核边界校验（`test/boundary.test.ts` 验证 `src/engine` 零导入模板）<br>• 崩溃恢复（`test/crash.test.ts` 验证在 commit/settle/reflect 任意断点关闭 SQLite 后精确恢复且哈希完全一致）<br>• 市场不变量属性测试（`fast-check` 验证扰动未来日程不改变当前观测与预测）<br>• MCP 子进程击杀隔离与自动降级（`test/mcp.test.ts`）<br>• 前端实时 DAG 状态派生测试（`test/web.workflow-dag.test.ts` 新增 3 项）、并发调度压测（`test/agentops.concurrency-bench.test.ts`）、真模型评测报告（`test/agentops.live-report.test.ts`）、预算熔断与证据账本测试 |
-| **端到端浏览器真实交互** | `pnpm e2e` | **6 个 Spec 文件 / 41 项 Playwright 端到端用例**（`playwright test --list` 确认；`collaboration-sealed.spec.ts` 已新增实时 DAG 状态图与节点溯源实机断言） | • 真实 Hono 后端 + Vite 前端 + Chromium 交互<br>• 实时 SSE 17 节点 DAG 状态图渲染、节点点击溯源与 `320px` 超窄屏零溢出断言<br>• 并发竞态与交错点击防串台（流式中翻历史、双次同帧拍板）<br>• 历史卷宗 404/422/畸形 JSON 故障注入可恢复性<br>• 单品桥接 SimShop、3 轮议价、HTTP 409 锁表与竞技场 4 拓扑图表渲染 |
+| **单元测试与属性测试** | `pnpm test --run` | **71 个测试文件 / 448 项测试 100% 通过** | • 引擎内核边界校验（`test/boundary.test.ts` 验证 `src/engine` 零导入模板）<br>• 崩溃恢复（`test/crash.test.ts` 验证在 commit/settle/reflect 任意断点关闭 SQLite 后精确恢复且哈希完全一致）<br>• 市场不变量属性测试（`fast-check` 验证扰动未来日程不改变当前观测与预测）<br>• MCP 子进程击杀隔离与自动降级（`test/mcp.test.ts`）<br>• 前端实时 DAG 状态派生测试（`test/web.workflow-dag.test.ts`）、评测模式隔离测试（`test/server.pricing-eval.test.ts`）、并发调度压测（`test/agentops.concurrency-bench.test.ts`）、真模型评测报告（`test/agentops.live-report.test.ts`）、预算熔断与证据账本测试 |
+| **端到端浏览器真实交互** | `pnpm e2e` | **6 个 Spec 文件 / 44 项 Playwright 端到端用例**（`playwright test --list` 确认；`collaboration-sealed.spec.ts` 已包含实时 DAG 状态图、节点溯源与窄屏防溢出实机断言） | • 真实 Hono 后端 + Vite 前端 + Chromium 交互<br>• 实时 SSE 17 节点 DAG 状态图渲染、节点点击溯源与 `320px`/`390px` 窄屏零溢出断言<br>• 并发竞态与交错点击防串台（流式中翻历史、双次同帧拍板）<br>• 历史卷宗 404/422/畸形 JSON 故障注入可恢复性<br>• 单品桥接 SimShop、3 轮议价、HTTP 409 锁表与竞技场 4 拓扑图表渲染 |
 | **静态类型与代码规范** | `pnpm lint && pnpm typecheck` | 前后端联合类型检查与 ESLint 规范检查 | 严禁不安全隐式转换、校验前后端共享状态契约完整性 |
 
 ### 7.4 Part A：冻结 12 案单品评审 × 4 拓扑公平消融评测
@@ -859,7 +859,7 @@ function finishCommit(event: StoredEvent, runId: RunId, round: number, decisionH
 | **事件溯源编排内核** | `src/engine/` | 9 种声明式工作流原语、SemVer 版本调度、`allocateBudget()`、五重终止 Self-Loop、SQLite WAL 幂等提交与 Stdio MCP 客户端 |
 | **电商会签、博弈与评测** | `src/templates/`、`scripts/` | 10 角色会签与 `EvidenceLedger`、定价经济学与 30 天蒙特卡洛推演、SimShop 8 回合与 3 轮议价、冻结 12 案 × 4 拓扑消融评测 |
 | **流式网关与控制台** | `src/server/`、`web/src/` | Hono REST/SSE 帧计时流式服务、安全排除网关、三大交互工作台、实时 SSE 17 节点 DAG 工作流状态图（脉冲 + 点击溯源）、大白话导览横幅与 `320px` 超窄屏响应式适配 |
-| **测试矩阵与竞赛材料** | `test/`、`e2e/`、`docs/` | 71 文件 / 446 项单元与属性测试、6 个 Spec / 41 项 E2E 浏览器场景（含 DAG 实机断言）、并发压测与真模型评测报告、项目白皮书与答辩 PPT 自动构建管线 |
+| **测试矩阵与竞赛材料** | `test/`、`e2e/`、`docs/` | 71 文件 / 448 项单元与属性测试、6 个 Spec / 44 项 E2E 浏览器场景（含 DAG 与窄屏实机断言）、并发压测与真模型评测报告、项目白皮书与答辩 PPT 自动构建管线 |
 
 > 注：以上队伍名称、所属院校与成员姓名均与报名及答辩材料保持一致；个人学籍与相关资质证明随配套「2. 相关证明材料」提交。
 
@@ -877,4 +877,4 @@ function finishCommit(event: StoredEvent, runId: RunId, round: number, decisionH
   1. `git clone https://github.com/MAOsaikou/agent-ops-lab.git && cd agent-ops-lab`（或直接进入压缩包内 `./源码/` 目录）
   2. `pnpm install`
   3. `pnpm dev` → 浏览器打开 `http://127.0.0.1:47322`（后端服务：`http://127.0.0.1:47321`），无需填写任何 API Key 即可复现单品多维会签、SimShop 8 回合断供/价格战博弈（含 HTTP 409 防篡改检验）与 4 拓扑评测竞技场。
-- **全量自动化验证与压测复现**：执行 `pnpm lint && pnpm typecheck && pnpm test` 运行静态门禁与 446 项测试（71 个测试文件）；执行 `pnpm bench:concurrency` 复现并发调度与 SQLite WAL 压测；执行 `pnpm eval:live-report` 复现模型消融评测（支持 Cassette 离线回放）；关闭同端口开发服务后执行 `pnpm e2e` 可自动拉起隔离环境跑通全部 41 项浏览器端到端场景。
+- **全量自动化验证与压测复现**：依次执行 `pnpm lint`、`pnpm typecheck`、`pnpm test`（Windows PowerShell 5.1 请使用 `;` 分隔命令）运行静态门禁与 448 项测试（71 个测试文件）；执行 `pnpm bench:concurrency` 复现并发调度与 SQLite WAL 压测；执行 `pnpm eval:live-report -- --replay-cassette artifacts/deepseek-eval-cassette.json` 复现模型消融评测（支持 Cassette 离线回放）；关闭同端口开发服务后执行 `pnpm e2e` 可自动拉起隔离环境跑通全部 44 项浏览器端到端场景。

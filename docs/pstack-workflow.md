@@ -32,7 +32,7 @@
 | live | `pnpm e2e`；需要时使用 `pnpm dev` 手动检查实际页面或 API | Playwright 配置自动启动隔离测试服务，不读取用户模型配置或改动历史卷宗；同端口开发服务需先关闭；页面/API 改动必须验证对应表面 |
 | perf | 固定输入下的耗时、吞吐或资源用量对照 | 性能任务或影响关键路径时测量；其余说明 n/a 原因 |
 
-运行环境使用 Node.js 22 或更高版本及 pnpm 10。首次安装依赖执行 `pnpm install`。`pnpm exp` 仍是未实现占位入口，不能作为验证通过的证据。
+运行环境使用 Node.js 22 或更高版本及 pnpm 10。首次安装依赖执行 `pnpm install`。离线消融基准命令为 `pnpm exp`（`scripts/exp.ts` 已实现确定性 4 拓扑消融输出）；完整真模型与离线 Cassette 回放命令为 `pnpm eval:live-report -- --replay-cassette artifacts/deepseek-eval-cassette.json`；并发调度压测命令为 `pnpm bench:concurrency`。
 
 测试通过不能替代实际运行验证。失败、未运行或结论不明要明确记录；不得将这些状态写成 pass。纯文档任务核对链接、路径、命令与差异即可，不额外制造应用测试。
 

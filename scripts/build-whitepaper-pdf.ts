@@ -838,23 +838,30 @@ function markdownToHtml(md: string): { bodyHtml: string; tocHtml: string } {
 
     // Lists (unordered or ordered)
     if (/^(\s*[-*+]|\s*\d+\.)\s+/.test(line)) {
-      const ordered = /^\s*\d+\.\s+/.test(line);
-      const tag = ordered ? "ol" : "ul";
+      const orderedMatch = line.match(/^\s*(\d+)\.\s+/);
+      const ordered = orderedMatch !== null;
+      const startNum = ordered ? Number(orderedMatch[1]) : 1;
+      const tag = ordered ? (startNum !== 1 ? `ol start="${String(startNum)}"` : "ol") : "ul";
+      const closeTag = ordered ? "ol" : "ul";
       const items: string[] = [];
       while (i < lines.length) {
         const cur = lines[i] ?? "";
         const m = cur.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
         if (!m) break;
         const indent = m[1]!.length;
+        const marker = m[2]!;
+        const curOrdered = /^\d+\.$/.test(marker);
         const itemText = m[3]!;
         if (indent >= 2 && items.length > 0) {
-          items[items.length - 1] += `<div class="sub-li">• ${renderInlineMarkdown(itemText)}</div>`;
+          const prefix = curOrdered ? `${escapeHtml(marker)} ` : "• ";
+          items[items.length - 1] += `<div class="sub-li">${prefix}${renderInlineMarkdown(itemText)}</div>`;
         } else {
+          if (curOrdered !== ordered) break;
           items.push(renderInlineMarkdown(itemText));
         }
         i += 1;
       }
-      out.push(`<${tag}>${items.map((it) => `<li>${it}</li>`).join("")}</${tag}>`);
+      out.push(`<${tag}>${items.map((it) => `<li>${it}</li>`).join("")}</${closeTag}>`);
       continue;
     }
 
@@ -1359,8 +1366,8 @@ function buildHtmlDocument(mdContent: string): string {
         </div>
         <div class="kpi-card">
           <div class="kpi-label">全链路自动化验证矩阵</div>
-          <div class="kpi-val">71 文件 / 446 单元全通</div>
-          <div class="kpi-sub">6 个 E2E Spec 共 41 项（含 DAG 实机断言）· HTTP 50 并发 100% 验签</div>
+          <div class="kpi-val">71 文件 / 448 单元全通</div>
+          <div class="kpi-sub">6 个 E2E Spec 共 44 项（含 DAG 实机断言）· HTTP 50 并发 100% 验签</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">实时 DAG 可视化 · 并发调度与真模型实测</div>
@@ -1371,7 +1378,7 @@ function buildHtmlDocument(mdContent: string): string {
     </div>
     <div class="cover-meta">
       <span>开源复现仓库：<code>https://github.com/MAOsaikou/agent-ops-lab</code>（Node.js 22 + TypeScript + Hono + SQLite + React）</span>
-      <span>文档版本：国赛决赛完整版（方案 C 诚实定位 · 实时 DAG · 并发与真模型实证） · 2026-11-28</span>
+      <span>文档版本：国赛决赛完整版（方案 C 诚实定位 · 实时 DAG · 并发与真模型实证） · 2026-12-06</span>
     </div>
   </section>
 
